@@ -1,3 +1,11 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="custom_components/jottacloud/brand/dark_logo@2x.png">
+    <source media="(prefers-color-scheme: light)" srcset="custom_components/jottacloud/brand/logo@2x.png">
+    <img alt="Jottacloud Backup for Home Assistant" src="custom_components/jottacloud/brand/logo@2x.png" width="420">
+  </picture>
+</p>
+
 # Jottacloud Backup for Home Assistant
 
 🇬🇧 **English** | 🇩🇪 **[Deutsch](README.de.md)**

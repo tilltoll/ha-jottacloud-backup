@@ -2,6 +2,12 @@
 
 All notable changes to **Jottacloud Backup for Home Assistant** will be documented in this file.
 
+## [1.0.2] - 2026-11-29
+
+### Added
+- Custom integration brand assets in `custom_components/jottacloud/brand/` (`icon.png`, `icon@2x.png`, `logo.png`, `logo@2x.png`, `dark_logo.png`, `dark_logo@2x.png`) natively supported by Home Assistant `2026.3+`.
+- Light/dark-aware logo header in `README.md` and `README.de.md`.
+
 ## [1.0.1] - 2026-11-29
 
 ### Fixed
