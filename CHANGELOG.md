@@ -1,0 +1,13 @@
+# Changelog
+
+All notable changes to **Jottacloud Backup for Home Assistant** will be documented in this file.
+
+## [1.0.0] - 2026-11-29
+
+### Added
+- Native Home Assistant `BackupAgent` integration (`custom_components/jottacloud`) supporting upload, download, list, get, and delete directly in **Settings → System → Backups**.
+- Modern Jottacloud OAuth2 / OIDC authentication via **Personal Login Token** with concurrency-safe **Refresh Token Rotation** and automatic Home Assistant re-authentication flow.
+- Memory-efficient streaming upload via `/files/v1/allocate` with MD5 pre-pass, server-side deduplication support, resumable uploads, and upload progress reporting.
+- Configurable target folder path (default `Archive/HomeAssistant`), device (`Jotta`), and hard-delete vs. trash deletion mode via Config Flow and Options Flow.
+- Full **English** and **German** UI translations (`en`, `de`) and bilingual documentation (`README.md`, `README.de.md`, `docs/INSTALLATION.md`, `docs/INSTALLATION.de.md`).
+- HACS metadata (`hacs.json`), GitHub Actions CI workflows (unit tests, HACS validation, Hassfest), and unit test suite.

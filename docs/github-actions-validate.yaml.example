@@ -1,0 +1,65 @@
+name: Validate
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  schedule:
+    - cron: "0 4 * * 1"
+  workflow_dispatch:
+
+jobs:
+  tests:
+    name: Unit Tests & Translations
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -v
+
+      - name: Validate JSON and translation key parity
+        run: |
+          python - <<'EOF'
+          import json
+          from pathlib import Path
+
+          base = Path("custom_components/jottacloud")
+          def key_tree(d):
+              return {k: key_tree(v) if isinstance(v, dict) else None for k, v in d.items()}
+
+          strings = key_tree(json.loads((base / "strings.json").read_text(encoding="utf-8")))
+          for tr in sorted((base / "translations").glob("*.json")):
+              data = key_tree(json.loads(tr.read_text(encoding="utf-8")))
+              assert data == strings, f"Translation key mismatch in {tr}"
+              print(f"OK: {tr}")
+          EOF
+
+  hassfest:
+    name: Hassfest Validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run Hassfest
+        uses: home-assistant/actions/hassfest@master
+
+  hacs:
+    name: HACS Validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run HACS validation
+        uses: hacs/action@main
+        with:
+          category: integration

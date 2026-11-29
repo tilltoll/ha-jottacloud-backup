@@ -1,0 +1,13 @@
+{
+  "domain": "jottacloud",
+  "name": "Jottacloud",
+  "codeowners": ["@tilltoll"],
+  "config_flow": true,
+  "dependencies": ["backup"],
+  "documentation": "https://github.com/tilltoll/ha-jottacloud-backup",
+  "integration_type": "service",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/tilltoll/ha-jottacloud-backup/issues",
+  "requirements": [],
+  "version": "1.0.0"
+}

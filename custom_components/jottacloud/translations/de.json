@@ -1,0 +1,65 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Jottacloud verbinden",
+        "description": "Erstelle ein Personal Login Token in deinen Jottacloud-Sicherheitseinstellungen ({token_url}) und füge es hier ein. Das Token wird einmalig gegen OAuth-Tokens getauscht und nicht gespeichert.",
+        "data": {
+          "login_token": "Personal Login Token",
+          "folder_path": "Zielordner-Pfad",
+          "device": "Jottacloud-Gerät",
+          "hard_delete": "Alte Backups endgültig löschen (ohne Papierkorb)"
+        },
+        "data_description": {
+          "login_token": "Einmaliges Personal Login Token aus den Jottacloud-Kontoeinstellungen.",
+          "folder_path": "Mountpoint und Unterordner, z. B. Archive/HomeAssistant oder Sync/HomeAssistant.",
+          "device": "Standard-Gerätename in Jottacloud (üblicherweise 'Jotta').",
+          "hard_delete": "Wenn aktiviert, werden alte Backups direkt endgültig gelöscht, statt in den Jottacloud-Papierkorb verschoben zu werden."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Jottacloud erneut anmelden",
+        "description": "Deine Jottacloud-Sitzung für {account} ist abgelaufen oder wurde widerrufen. Erstelle unter {token_url} ein neues Personal Login Token und füge es hier ein.",
+        "data": {
+          "login_token": "Personal Login Token"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Ungültiges oder abgelaufenes Personal Login Token.",
+      "cannot_connect": "Verbindung zu Jottacloud fehlgeschlagen. Bitte später erneut versuchen.",
+      "folder_error": "Der angegebene Zielordner konnte in Jottacloud nicht geöffnet oder erstellt werden.",
+      "invalid_folder_path": "Bitte gib einen gültigen Ordnerpfad an (z. B. Archive/HomeAssistant).",
+      "wrong_account": "Das Personal Login Token gehört zu einem anderen Jottacloud-Konto.",
+      "unknown": "Ein unerwarteter Fehler ist aufgetreten."
+    },
+    "abort": {
+      "already_configured": "Dieses Jottacloud-Konto mit diesem Ordnerpfad ist bereits eingerichtet.",
+      "reauth_successful": "Die erneute Anmeldung bei Jottacloud war erfolgreich."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Jottacloud Backup-Optionen",
+        "description": "Zielordner und Löschverhalten für Home Assistant Backups anpassen.",
+        "data": {
+          "folder_path": "Zielordner-Pfad",
+          "device": "Jottacloud-Gerät",
+          "hard_delete": "Alte Backups endgültig löschen (ohne Papierkorb)"
+        },
+        "data_description": {
+          "folder_path": "Mountpoint und Unterordner, z. B. Archive/HomeAssistant oder Sync/HomeAssistant.",
+          "device": "Standard-Gerätename in Jottacloud (üblicherweise 'Jotta').",
+          "hard_delete": "Wenn aktiviert, werden alte Backups direkt endgültig gelöscht, statt im Jottacloud-Papierkorb zu landen."
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Authentifizierung bei Jottacloud fehlgeschlagen. Bitte neu anmelden.",
+      "cannot_connect": "Verbindung zu Jottacloud fehlgeschlagen.",
+      "folder_error": "Der angegebene Zielordner konnte in Jottacloud nicht geöffnet oder erstellt werden.",
+      "invalid_folder_path": "Bitte gib einen gültigen Ordnerpfad an (z. B. Archive/HomeAssistant)."
+    }
+  }
+}

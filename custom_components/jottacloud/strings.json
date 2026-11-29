@@ -1,0 +1,65 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect Jottacloud",
+        "description": "Generate a Personal Login Token in your Jottacloud security settings ({token_url}) and paste it below. The token is exchanged once for OAuth tokens and not stored.",
+        "data": {
+          "login_token": "Personal Login Token",
+          "folder_path": "Backup folder path",
+          "device": "Jottacloud device",
+          "hard_delete": "Permanently delete old backups (skip trash)"
+        },
+        "data_description": {
+          "login_token": "Single-use Personal Login Token from Jottacloud Account Security.",
+          "folder_path": "Mountpoint and subfolder, e.g. Archive/HomeAssistant or Sync/HomeAssistant.",
+          "device": "Default Jottacloud device name (usually 'Jotta').",
+          "hard_delete": "When enabled, retention deletes files permanently instead of moving them to the Jottacloud trash."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Re-authenticate Jottacloud",
+        "description": "Your Jottacloud session for {account} expired or was revoked. Generate a new Personal Login Token at {token_url} and paste it below.",
+        "data": {
+          "login_token": "Personal Login Token"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Invalid or expired Personal Login Token.",
+      "cannot_connect": "Unable to connect to Jottacloud. Please try again later.",
+      "folder_error": "Could not access or create the specified folder on Jottacloud.",
+      "invalid_folder_path": "Please enter a valid folder path (e.g. Archive/HomeAssistant).",
+      "wrong_account": "The Personal Login Token belongs to a different Jottacloud account.",
+      "unknown": "Unexpected error occurred."
+    },
+    "abort": {
+      "already_configured": "This Jottacloud account and folder path is already configured.",
+      "reauth_successful": "Re-authentication with Jottacloud succeeded."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Jottacloud backup options",
+        "description": "Configure the target folder and deletion behavior for Home Assistant backups.",
+        "data": {
+          "folder_path": "Backup folder path",
+          "device": "Jottacloud device",
+          "hard_delete": "Permanently delete old backups (skip trash)"
+        },
+        "data_description": {
+          "folder_path": "Mountpoint and subfolder, e.g. Archive/HomeAssistant or Sync/HomeAssistant.",
+          "device": "Default Jottacloud device name (usually 'Jotta').",
+          "hard_delete": "When enabled, old backups are deleted permanently rather than moved to the Jottacloud trash."
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Authentication with Jottacloud failed. Please re-authenticate.",
+      "cannot_connect": "Unable to connect to Jottacloud.",
+      "folder_error": "Could not access or create the specified folder on Jottacloud.",
+      "invalid_folder_path": "Please enter a valid folder path (e.g. Archive/HomeAssistant)."
+    }
+  }
+}

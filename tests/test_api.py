@@ -1,0 +1,470 @@
+"""Unit tests for the Jottacloud async API client."""
+
+from __future__ import annotations
+
+import asyncio
+import base64
+from collections.abc import AsyncIterator
+import hashlib
+import json
+import os
+import sys
+import time
+import unittest
+from typing import Any
+
+# Ensure repo root is on path and stubs are installed before importing component
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+from tests.ha_stubs import install_stubs
+
+install_stubs()
+
+from custom_components.jottacloud.api import (  # noqa: E402
+    JottacloudAuthError,
+    JottacloudClient,
+    JottacloudNotFoundError,
+    TokenBundle,
+    async_exchange_login_token,
+    decode_personal_login_token,
+    parse_folder_path,
+    parse_jfs_folder_xml,
+)
+
+
+class _FakeStreamContent:
+    """Fake aiohttp StreamReader."""
+
+    def __init__(self, data: bytes) -> None:
+        self._data = data
+
+    async def iter_chunked(self, chunk_size: int) -> AsyncIterator[bytes]:
+        for idx in range(0, len(self._data), chunk_size):
+            yield self._data[idx : idx + chunk_size]
+
+
+class _FakeResponse:
+    """Fake aiohttp ClientResponse usable both as async context manager and directly."""
+
+    def __init__(
+        self,
+        status: int = 200,
+        body: str | bytes = "",
+    ) -> None:
+        self.status = status
+        self._body = body.encode("utf-8") if isinstance(body, str) else body
+        self.content = _FakeStreamContent(self._body)
+        self.released = False
+
+    async def text(self) -> str:
+        return self._body.decode("utf-8")
+
+    async def json(self, content_type: Any = None) -> Any:
+        return json.loads(self._body.decode("utf-8"))
+
+    def release(self) -> None:
+        self.released = True
+
+    async def __aenter__(self) -> _FakeResponse:
+        return self
+
+    async def __aexit__(self, *args: Any) -> None:
+        self.release()
+
+
+class _AwaitableContextResponse:
+    """Supports both `async with session.get(...)` and `resp = await session.get(...)`."""
+
+    def __init__(self, resp_coro: Any) -> None:
+        self._coro = resp_coro
+        self._resp: _FakeResponse | None = None
+
+    def __await__(self) -> Any:
+        return self._coro.__await__()
+
+    async def __aenter__(self) -> _FakeResponse:
+        self._resp = await self._coro
+        return self._resp
+
+    async def __aexit__(self, *args: Any) -> None:
+        if self._resp is not None:
+            self._resp.release()
+
+
+class _FakeSession:
+    """Programmable fake aiohttp.ClientSession that records requests."""
+
+    def __init__(self, handler: Any) -> None:
+        self._handler = handler
+        self.calls: list[dict[str, Any]] = []
+
+    def _dispatch(self, method: str, url: str, **kwargs: Any) -> _AwaitableContextResponse:
+        async def _run() -> _FakeResponse:
+            data = kwargs.get("data")
+            body_bytes: bytes | None = None
+            if hasattr(data, "__aiter__"):
+                chunks: list[bytes] = []
+                async for chunk in data:
+                    chunks.append(chunk)
+                body_bytes = b"".join(chunks)
+            elif isinstance(data, bytes):
+                body_bytes = data
+
+            record = {
+                "method": method,
+                "url": url,
+                "params": kwargs.get("params"),
+                "json": kwargs.get("json"),
+                "data": data if not hasattr(data, "__aiter__") else None,
+                "body_bytes": body_bytes,
+                "headers": kwargs.get("headers") or {},
+            }
+            self.calls.append(record)
+            return await self._handler(record)
+
+        return _AwaitableContextResponse(_run())
+
+    def get(self, url: str, **kwargs: Any) -> _AwaitableContextResponse:
+        return self._dispatch("GET", url, **kwargs)
+
+    def post(self, url: str, **kwargs: Any) -> _AwaitableContextResponse:
+        return self._dispatch("POST", url, **kwargs)
+
+    def request(self, method: str, url: str, **kwargs: Any) -> _AwaitableContextResponse:
+        return self._dispatch(method, url, **kwargs)
+
+
+class TestJottacloudApiHelpers(unittest.TestCase):
+    """Tests for pure helper functions."""
+
+    def test_decode_personal_login_token_raw_base64url(self) -> None:
+        raw_payload = {
+            "username": "user@example.com",
+            "realm": "jottacloud",
+            "well_known_link": "https://id.jottacloud.com/auth/realms/jottacloud/.well-known/openid-configuration",
+            "auth_token": "secret-token-123",
+        }
+        encoded = base64.urlsafe_b64encode(
+            json.dumps(raw_payload).encode("utf-8")
+        ).decode("ascii").rstrip("=")
+
+        decoded = decode_personal_login_token(encoded)
+        self.assertEqual(decoded.username, "user@example.com")
+        self.assertEqual(decoded.auth_token, "secret-token-123")
+        self.assertEqual(decoded.well_known_link, raw_payload["well_known_link"])
+        self.assertEqual(decoded.realm, "jottacloud")
+
+    def test_decode_personal_login_token_invalid(self) -> None:
+        with self.assertRaises(JottacloudAuthError):
+            decode_personal_login_token("not-valid-base64-or-json!!!")
+        with self.assertRaises(JottacloudAuthError):
+            decode_personal_login_token("")
+
+    def test_parse_folder_path(self) -> None:
+        self.assertEqual(parse_folder_path("Archive/HomeAssistant"), ("Archive", "HomeAssistant"))
+        self.assertEqual(parse_folder_path("/Sync/HA/Tschuggen/"), ("Sync", "HA/Tschuggen"))
+        self.assertEqual(parse_folder_path("Archive"), ("Archive", ""))
+        self.assertEqual(parse_folder_path("   "), ("Archive", ""))
+
+    def test_parse_jfs_folder_xml(self) -> None:
+        xml_doc = """<?xml version="1.0" encoding="UTF-8"?>
+        <folder name="HomeAssistant">
+          <files>
+            <file name="backup_1.tar">
+              <currentRevision>
+                <state>COMPLETED</state>
+                <size>1024</size>
+                <md5>abc123</md5>
+                <mime>application/x-tar</mime>
+                <created>2026-11-29T18:00:00Z</created>
+                <modified>2026-11-29T18:00:00Z</modified>
+              </currentRevision>
+            </file>
+            <file name="deleted_backup.tar" deleted="2026-11-29-T18:05:00Z">
+              <currentRevision>
+                <state>COMPLETED</state>
+                <size>2048</size>
+                <md5>def456</md5>
+              </currentRevision>
+            </file>
+            <file name="incomplete_backup.tar">
+              <latestRevision>
+                <state>INCOMPLETE</state>
+                <size>512</size>
+              </latestRevision>
+            </file>
+          </files>
+        </folder>
+        """
+        files = parse_jfs_folder_xml(xml_doc)
+        self.assertEqual(len(files), 1)
+        self.assertEqual(files[0].name, "backup_1.tar")
+        self.assertEqual(files[0].size, 1024)
+        self.assertEqual(files[0].md5, "abc123")
+
+
+class TestJottacloudClientAsync(unittest.IsolatedAsyncioTestCase):
+    """Async tests for OAuth token exchange, rotation, upload, download, and delete."""
+
+    async def test_exchange_login_token_flow(self) -> None:
+        raw_payload = {
+            "username": "user@example.com",
+            "well_known_link": "https://id.jottacloud.com/.well-known/openid-configuration",
+            "auth_token": "personal-secret",
+        }
+        login_token = base64.urlsafe_b64encode(
+            json.dumps(raw_payload).encode("utf-8")
+        ).decode("ascii").rstrip("=")
+
+        async def handler(req: dict[str, Any]) -> _FakeResponse:
+            if req["url"].endswith("openid-configuration"):
+                return _FakeResponse(
+                    200,
+                    json.dumps({"token_endpoint": "https://id.jottacloud.com/token"}),
+                )
+            if req["url"] == "https://id.jottacloud.com/token":
+                self.assertEqual(req["data"]["grant_type"], "password")
+                self.assertEqual(req["data"]["client_id"], "jottacli")
+                self.assertEqual(req["data"]["username"], "user@example.com")
+                self.assertEqual(req["data"]["password"], "personal-secret")
+                return _FakeResponse(
+                    200,
+                    json.dumps(
+                        {
+                            "access_token": "acc_1",
+                            "refresh_token": "ref_1",
+                            "expires_in": 3600,
+                        }
+                    ),
+                )
+            if req["url"] == "https://api.jottacloud.com/account/v1/customer":
+                self.assertEqual(req["headers"]["Authorization"], "Bearer acc_1")
+                return _FakeResponse(
+                    200,
+                    json.dumps(
+                        {
+                            "username": "internal-hash-99",
+                            "email": "user@example.com",
+                            "name": "Thomas",
+                        }
+                    ),
+                )
+            raise AssertionError(f"Unexpected call: {req}")
+
+        session = _FakeSession(handler)
+        tokens, customer = await async_exchange_login_token(session, login_token)  # type: ignore[arg-type]
+
+        self.assertEqual(tokens.access_token, "acc_1")
+        self.assertEqual(tokens.refresh_token, "ref_1")
+        self.assertEqual(tokens.token_endpoint, "https://id.jottacloud.com/token")
+        self.assertEqual(customer.username, "internal-hash-99")
+        self.assertEqual(customer.email, "user@example.com")
+
+    async def test_concurrent_token_rotation_refreshes_once(self) -> None:
+        refresh_count = 0
+        persisted: list[TokenBundle] = []
+
+        async def handler(req: dict[str, Any]) -> _FakeResponse:
+            nonlocal refresh_count
+            if req["url"] == "https://id.jottacloud.com/token":
+                refresh_count += 1
+                await asyncio.sleep(0.02)
+                return _FakeResponse(
+                    200,
+                    json.dumps(
+                        {
+                            "access_token": f"acc_{refresh_count}",
+                            "refresh_token": f"ref_{refresh_count}",
+                            "expires_in": 3600,
+                        }
+                    ),
+                )
+            return _FakeResponse(200, "<folder><files></files></folder>")
+
+        session = _FakeSession(handler)
+        expired_tokens = TokenBundle(
+            access_token="old_acc",
+            refresh_token="old_ref",
+            expires_at=time.time() - 10,
+            token_endpoint="https://id.jottacloud.com/token",
+        )
+        client = JottacloudClient(
+            session,  # type: ignore[arg-type]
+            jfs_username="jfs_user",
+            tokens=expired_tokens,
+            on_token_update=persisted.append,
+        )
+
+        # Launch 5 concurrent list calls while token is expired
+        await asyncio.gather(*(client.async_list_files() for _ in range(5)))
+
+        self.assertEqual(refresh_count, 1)
+        self.assertEqual(len(persisted), 1)
+        self.assertEqual(persisted[0].refresh_token, "ref_1")
+        self.assertEqual(client.tokens.access_token, "acc_1")
+
+    async def test_upload_stream_normal_dedup_and_resume(self) -> None:
+        payload = b"HomeAssistantBackupArchiveData" * 100
+        expected_md5 = hashlib.md5(payload).hexdigest()
+        received_upload: dict[str, Any] = {}
+
+        async def open_stream() -> AsyncIterator[bytes]:
+            async def _gen() -> AsyncIterator[bytes]:
+                for idx in range(0, len(payload), 256):
+                    yield payload[idx : idx + 256]
+
+            return _gen()
+
+        # 1) Normal upload
+        async def handler_normal(req: dict[str, Any]) -> _FakeResponse:
+            if req["params"] == {"mkDir": "true"}:
+                return _FakeResponse(201, "")
+            if req["url"].endswith("/files/v1/allocate"):
+                self.assertEqual(req["json"]["bytes"], len(payload))
+                self.assertEqual(req["json"]["md5"], expected_md5)
+                self.assertEqual(
+                    req["json"]["path"],
+                    "/jfs/Jotta/Archive/HomeAssistant/Tschuggen/test.tar",
+                )
+                return _FakeResponse(
+                    200,
+                    json.dumps(
+                        {
+                            "state": "INCOMPLETE",
+                            "upload_url": "https://upload.jottacloud.com/u/1",
+                            "resume_pos": 0,
+                        }
+                    ),
+                )
+            if req["url"] == "https://upload.jottacloud.com/u/1":
+                received_upload["bytes"] = req["body_bytes"]
+                received_upload["headers"] = req["headers"]
+                return _FakeResponse(200, "{}")
+            raise AssertionError(f"Unexpected call: {req}")
+
+        valid_tokens = TokenBundle("acc", "ref", time.time() + 3600, "https://id/token")
+        session = _FakeSession(handler_normal)
+        client = JottacloudClient(
+            session,  # type: ignore[arg-type]
+            jfs_username="u1",
+            tokens=valid_tokens,
+            folder_path="Archive/HomeAssistant/Tschuggen",
+        )
+        progress_values: list[int] = []
+        await client.async_upload_stream(
+            "test.tar",
+            open_stream=open_stream,
+            on_progress=lambda *, bytes_uploaded: progress_values.append(bytes_uploaded),
+        )
+        self.assertEqual(received_upload["bytes"], payload)
+        self.assertEqual(received_upload["headers"]["Content-Length"], str(len(payload)))
+        self.assertEqual(progress_values[-1], len(payload))
+
+        # 2) Server-side deduplication (COMPLETED)
+        upload_called = False
+
+        async def handler_dedup(req: dict[str, Any]) -> _FakeResponse:
+            nonlocal upload_called
+            if req["params"] == {"mkDir": "true"}:
+                return _FakeResponse(200, "")
+            if req["url"].endswith("/files/v1/allocate"):
+                return _FakeResponse(200, json.dumps({"state": "COMPLETED"}))
+            upload_called = True
+            return _FakeResponse(200, "{}")
+
+        session_dedup = _FakeSession(handler_dedup)
+        client_dedup = JottacloudClient(
+            session_dedup,  # type: ignore[arg-type]
+            jfs_username="u1",
+            tokens=valid_tokens,
+        )
+        dedup_progress: list[int] = []
+        await client_dedup.async_upload_stream(
+            "test.tar",
+            open_stream=open_stream,
+            on_progress=lambda *, bytes_uploaded: dedup_progress.append(bytes_uploaded),
+        )
+        self.assertFalse(upload_called)
+        self.assertEqual(dedup_progress, [len(payload)])
+
+        # 3) Resumed upload (resume_pos = 500)
+        resume_pos = 500
+        resumed_capture: dict[str, Any] = {}
+
+        async def handler_resume(req: dict[str, Any]) -> _FakeResponse:
+            if req["params"] == {"mkDir": "true"}:
+                return _FakeResponse(200, "")
+            if req["url"].endswith("/files/v1/allocate"):
+                return _FakeResponse(
+                    200,
+                    json.dumps(
+                        {
+                            "state": "INCOMPLETE",
+                            "upload_url": "https://upload.jottacloud.com/u/2",
+                            "resume_pos": resume_pos,
+                        }
+                    ),
+                )
+            if req["url"] == "https://upload.jottacloud.com/u/2":
+                resumed_capture["bytes"] = req["body_bytes"]
+                resumed_capture["headers"] = req["headers"]
+                return _FakeResponse(200, "{}")
+            raise AssertionError(f"Unexpected call: {req}")
+
+        session_resume = _FakeSession(handler_resume)
+        client_resume = JottacloudClient(
+            session_resume,  # type: ignore[arg-type]
+            jfs_username="u1",
+            tokens=valid_tokens,
+        )
+        await client_resume.async_upload_stream("test.tar", open_stream=open_stream)
+        self.assertEqual(resumed_capture["bytes"], payload[resume_pos:])
+        self.assertEqual(
+            resumed_capture["headers"]["Range"],
+            f"bytes={resume_pos}-{len(payload) - 1}",
+        )
+        self.assertEqual(
+            resumed_capture["headers"]["Content-Length"],
+            str(len(payload) - resume_pos),
+        )
+
+    async def test_download_and_delete(self) -> None:
+        valid_tokens = TokenBundle("acc", "ref", time.time() + 3600, "https://id/token")
+
+        async def handler(req: dict[str, Any]) -> _FakeResponse:
+            if req["method"] == "GET" and req["params"] == {"mode": "bin"}:
+                if req["url"].endswith("missing.tar"):
+                    return _FakeResponse(404, "Not found")
+                return _FakeResponse(200, b"hello-backup-bytes")
+            if req["method"] == "POST" and req["params"] in ({"rm": "true"}, {"dl": "true"}):
+                return _FakeResponse(200, "")
+            raise AssertionError(f"Unexpected call: {req}")
+
+        session = _FakeSession(handler)
+        client_hard = JottacloudClient(
+            session,  # type: ignore[arg-type]
+            jfs_username="u1",
+            tokens=valid_tokens,
+            hard_delete=True,
+        )
+
+        data = await client_hard.async_download_bytes("b1.tar")
+        self.assertEqual(data, b"hello-backup-bytes")
+
+        with self.assertRaises(JottacloudNotFoundError):
+            await client_hard.async_download_bytes("missing.tar")
+
+        await client_hard.async_delete_file("b1.tar")
+        self.assertEqual(session.calls[-1]["params"], {"rm": "true"})
+
+        client_trash = JottacloudClient(
+            session,  # type: ignore[arg-type]
+            jfs_username="u1",
+            tokens=valid_tokens,
+            hard_delete=False,
+        )
+        await client_trash.async_delete_file("b1.tar")
+        self.assertEqual(session.calls[-1]["params"], {"dl": "true"})
+
+
+if __name__ == "__main__":
+    unittest.main()
