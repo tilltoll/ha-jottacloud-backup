@@ -326,7 +326,7 @@ class TestJottacloudClientAsync(unittest.IsolatedAsyncioTestCase):
                     "/jfs/Jotta/Archive/HomeAssistant/Tschuggen/test.tar",
                 )
                 return _FakeResponse(
-                    200,
+                    202,
                     json.dumps(
                         {
                             "state": "INCOMPLETE",

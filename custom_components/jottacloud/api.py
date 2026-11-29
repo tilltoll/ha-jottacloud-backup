@@ -534,7 +534,7 @@ class JottacloudClient:
             prefix.append(segment)
             url = self._jfs_url(extra_segments=prefix)
             status, body = await self._async_request("POST", url, params={"mkDir": "true"})
-            if status in (200, 201):
+            if 200 <= status < 300:
                 continue
             if status in (401, 403):
                 raise JottacloudAuthError(
@@ -623,7 +623,7 @@ class JottacloudClient:
             raise JottacloudAuthError(
                 f"Unauthorized allocating upload on Jottacloud (HTTP {status})"
             )
-        if status != 200:
+        if not (200 <= status < 300):
             raise JottacloudError(
                 f"Jottacloud file allocation failed for '{filename}' (HTTP {status}): {body}"
             )
@@ -708,7 +708,7 @@ class JottacloudClient:
                         raise JottacloudAuthError(
                             f"Unauthorized uploading '{filename}' to Jottacloud (HTTP {resp.status})"
                         )
-                    if resp.status not in (200, 201):
+                    if not (200 <= resp.status < 300):
                         raise JottacloudError(
                             f"Jottacloud upload failed for '{filename}' "
                             f"(HTTP {resp.status}): {resp_text}"
@@ -803,7 +803,7 @@ class JottacloudClient:
             raise JottacloudAuthError(
                 f"Unauthorized deleting '{filename}' on Jottacloud (HTTP {status})"
             )
-        if status not in (200, 204):
+        if not (200 <= status < 300):
             raise JottacloudError(
                 f"Failed to delete '{filename}' on Jottacloud (HTTP {status}): {body}"
             )

@@ -2,6 +2,11 @@
 
 All notable changes to **Jottacloud Backup for Home Assistant** will be documented in this file.
 
+## [1.0.1] - 2026-11-29
+
+### Fixed
+- Accept HTTP `202 Accepted` (and all `2xx` responses) from Jottacloud's `/files/v1/allocate`, upload, folder creation, and delete endpoints so backup uploads proceed cleanly.
+
 ## [1.0.0] - 2026-11-29
 
 ### Added
