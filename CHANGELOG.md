@@ -2,6 +2,11 @@
 
 All notable changes to **Jottacloud Backup for Home Assistant** will be documented in this file.
 
+## [1.2.1] - 2026-12-01
+
+### Changed
+- Enable automated HACS, Hassfest, and unit-test GitHub Actions validation workflow and prepare HACS Default Store submission.
+
 ## [1.2.0] - 2026-12-01
 
 ### Added
