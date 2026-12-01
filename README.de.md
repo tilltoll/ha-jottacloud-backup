@@ -8,7 +8,7 @@
 
 # Jottacloud Backup für Home Assistant
 
-🇬🇧 **[English](README.md)** | 🇩🇪 **Deutsch**
+🇬🇧 **[English](README.md)** | 🇩🇪 **Deutsch** | 🇪🇸 **[Español](README.es.md)** | 🇫🇷 **[Français](README.fr.md)** | 🇵🇱 **[Polski](README.pl.md)**
 
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://github.com/hacs/integration)
 [![GitHub Release](https://img.shields.io/github/v/release/tilltoll/ha-jottacloud-backup)](https://github.com/tilltoll/ha-jottacloud-backup/releases)
@@ -25,7 +25,7 @@ Eine benutzerdefinierte Home-Assistant-Integration (HACS-kompatibel), die **Jott
 - **Speicherschonendes Streaming**: Große `.tar`-Backups werden direkt zu Jottacloud gestreamt, ohne sie im RAM oder temporär auf der Festplatte zwischenzuspeichern – inklusive MD5-Vorprüfung, serverseitiger Deduplizierung und Fortsetzen unterbrochener Uploads.
 - **Keine externen Abhängigkeiten**: Nutzt ausschließlich Home Assistants `aiohttp`-Session und die Python-Standardbibliothek.
 - **Frei konfigurierbarer Zielordner & Löschverhalten**: Standardmäßig `Archive/HomeAssistant` (Gerät `Jotta`), im Einrichtungs- oder Optionsdialog jederzeit anpassbar – wahlweise mit dauerhaftem Löschen (`rm=true`) oder Verschieben in den Jottacloud-Papierkorb (`dl=true`).
-- **Mehrsprachige Oberfläche**: Verfügbar auf **Deutsch** und **Englisch** (`de`, `en`) – weitere Sprachen lassen sich einfach ergänzen!
+- **Mehrsprachige Oberfläche**: Verfügbar auf **Deutsch**, **Englisch**, **Spanisch**, **Französisch** und **Polnisch** (`de`, `en`, `es`, `fr`, `pl`) – weitere Sprachen lassen sich einfach ergänzen!
 
 ---
 

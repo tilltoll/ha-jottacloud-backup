@@ -1,0 +1,67 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Połącz z Jottacloud",
+        "description": "Wygeneruj Personal Login Token w ustawieniach bezpieczeństwa konta Jottacloud ({token_url}) i wklej go poniżej. Token jest jednorazowo wymieniany na tokeny OAuth i nie jest zapisywany.",
+        "data": {
+          "login_token": "Personal Login Token",
+          "folder_path": "Ścieżka folderu kopii zapasowych",
+          "device": "Urządzenie Jottacloud",
+          "hard_delete": "Trwale usuwaj stare kopie zapasowe (pomiń kosz)"
+        },
+        "data_description": {
+          "login_token": "Jednorazowy Personal Login Token z ustawień bezpieczeństwa konta Jottacloud.",
+          "folder_path": "Punkt montowania i podfolder, np. Archive/HomeAssistant lub Sync/HomeAssistant.",
+          "device": "Domyślna nazwa urządzenia w Jottacloud (zazwyczaj 'Jotta').",
+          "hard_delete": "Gdy włączone, polityka retencji trwale usuwa pliki zamiast przenosić je do kosza Jottacloud."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Ponowne uwierzytelnienie Jottacloud",
+        "description": "Twoja sesja Jottacloud dla konta {account} wygasła lub została unieważniona. Wygeneruj nowy Personal Login Token na stronie {token_url} i wklej go poniżej.",
+        "data": {
+          "login_token": "Personal Login Token"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Nieprawidłowy lub wygasły Personal Login Token.",
+      "cannot_connect": "Nie można połączyć się z Jottacloud. Spróbuj ponownie później.",
+      "folder_error": "Nie udało się uzyskać dostępu lub utworzyć wskazanego folderu w Jottacloud.",
+      "invalid_folder_path": "Podaj prawidłową ścieżkę folderu (np. Archive/HomeAssistant).",
+      "invalid_device": "Podaj prawidłową nazwę urządzenia Jottacloud bez ukośników.",
+      "wrong_account": "Podany Personal Login Token należy do innego konta Jottacloud.",
+      "unknown": "Wystąpił nieoczekiwany błąd."
+    },
+    "abort": {
+      "already_configured": "To konto Jottacloud z tą ścieżką folderu jest już skonfigurowane.",
+      "reauth_successful": "Ponowne uwierzytelnienie w Jottacloud powiodło się."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Opcje kopii zapasowych Jottacloud",
+        "description": "Skonfiguruj folder docelowy oraz sposób usuwania kopii zapasowych Home Assistant.",
+        "data": {
+          "folder_path": "Ścieżka folderu kopii zapasowych",
+          "device": "Urządzenie Jottacloud",
+          "hard_delete": "Trwale usuwaj stare kopie zapasowe (pomiń kosz)"
+        },
+        "data_description": {
+          "folder_path": "Punkt montowania i podfolder, np. Archive/HomeAssistant lub Sync/HomeAssistant.",
+          "device": "Domyślna nazwa urządzenia w Jottacloud (zazwyczaj 'Jotta').",
+          "hard_delete": "Gdy włączone, stare kopie zapasowe są usuwane trwale zamiast trafiać do kosza Jottacloud."
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Uwierzytelnienie w Jottacloud nie powiodło się. Zaloguj się ponownie.",
+      "cannot_connect": "Nie można połączyć się z Jottacloud.",
+      "folder_error": "Nie udało się uzyskać dostępu lub utworzyć wskazanego folderu w Jottacloud.",
+      "invalid_folder_path": "Podaj prawidłową ścieżkę folderu (np. Archive/HomeAssistant).",
+      "invalid_device": "Podaj prawidłową nazwę urządzenia Jottacloud bez ukośników."
+    }
+  }
+}

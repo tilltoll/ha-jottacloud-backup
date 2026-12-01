@@ -2,6 +2,12 @@
 
 All notable changes to **Jottacloud Backup for Home Assistant** will be documented in this file.
 
+## [1.2.0] - 2026-12-01
+
+### Added
+- Added **Spanish** (`es`), **French** (`fr`), and **Polish** (`pl`) Home Assistant UI translations (`custom_components/jottacloud/translations/{es,fr,pl}.json`).
+- Added localized READMEs (`README.es.md`, `README.fr.md`, `README.pl.md`) and installation guides (`docs/INSTALLATION.es.md`, `docs/INSTALLATION.fr.md`, `docs/INSTALLATION.pl.md`) with cross-language switcher bars.
+
 ## [1.1.0] - 2026-12-01
 
 ### Security

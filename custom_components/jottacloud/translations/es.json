@@ -1,0 +1,67 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Conectar con Jottacloud",
+        "description": "Genera un Personal Login Token en la configuración de seguridad de tu cuenta de Jottacloud ({token_url}) y pégalo a continuación. El token se intercambia una sola vez por tokens OAuth y no se almacena.",
+        "data": {
+          "login_token": "Personal Login Token",
+          "folder_path": "Ruta de la carpeta de copias de seguridad",
+          "device": "Dispositivo de Jottacloud",
+          "hard_delete": "Eliminar permanentemente las copias antiguas (omitir papelera)"
+        },
+        "data_description": {
+          "login_token": "Token de inicio de sesión personal de un solo uso generado en la seguridad de la cuenta de Jottacloud.",
+          "folder_path": "Punto de montaje y subcarpeta, p. ej. Archive/HomeAssistant o Sync/HomeAssistant.",
+          "device": "Nombre del dispositivo predeterminado en Jottacloud (normalmente 'Jotta').",
+          "hard_delete": "Si está activado, la política de retención elimina los archivos de forma permanente en lugar de moverlos a la papelera de Jottacloud."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Volver a autenticar Jottacloud",
+        "description": "Tu sesión de Jottacloud para {account} ha caducado o ha sido revocada. Genera un nuevo Personal Login Token en {token_url} y pégalo a continuación.",
+        "data": {
+          "login_token": "Personal Login Token"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Personal Login Token no válido o caducado.",
+      "cannot_connect": "No se pudo conectar con Jottacloud. Inténtalo de nuevo más tarde.",
+      "folder_error": "No se pudo acceder o crear la carpeta especificada en Jottacloud.",
+      "invalid_folder_path": "Introduce una ruta de carpeta válida (p. ej. Archive/HomeAssistant).",
+      "invalid_device": "Introduce un nombre de dispositivo de Jottacloud válido sin barras.",
+      "wrong_account": "El Personal Login Token pertenece a una cuenta de Jottacloud diferente.",
+      "unknown": "Se ha producido un error inesperado."
+    },
+    "abort": {
+      "already_configured": "Esta cuenta de Jottacloud y ruta de carpeta ya están configuradas.",
+      "reauth_successful": "La reautenticación con Jottacloud se ha realizado correctamente."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Opciones de copia de seguridad de Jottacloud",
+        "description": "Configura la carpeta de destino y el comportamiento de eliminación para las copias de seguridad de Home Assistant.",
+        "data": {
+          "folder_path": "Ruta de la carpeta de copias de seguridad",
+          "device": "Dispositivo de Jottacloud",
+          "hard_delete": "Eliminar permanentemente las copias antiguas (omitir papelera)"
+        },
+        "data_description": {
+          "folder_path": "Punto de montaje y subcarpeta, p. ej. Archive/HomeAssistant o Sync/HomeAssistant.",
+          "device": "Nombre del dispositivo predeterminado en Jottacloud (normalmente 'Jotta').",
+          "hard_delete": "Si está activado, las copias antiguas se eliminan permanentemente en lugar de moverse a la papelera de Jottacloud."
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Error de autenticación con Jottacloud. Vuelve a iniciar sesión.",
+      "cannot_connect": "No se pudo conectar con Jottacloud.",
+      "folder_error": "No se pudo acceder o crear la carpeta especificada en Jottacloud.",
+      "invalid_folder_path": "Introduce una ruta de carpeta válida (p. ej. Archive/HomeAssistant).",
+      "invalid_device": "Introduce un nombre de dispositivo de Jottacloud válido sin barras."
+    }
+  }
+}

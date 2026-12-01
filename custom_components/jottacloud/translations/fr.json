@@ -1,0 +1,67 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connecter Jottacloud",
+        "description": "Générez un Personal Login Token dans les paramètres de sécurité de votre compte Jottacloud ({token_url}) et collez-le ci-dessous. Le jeton est échangé une seule fois contre des jetons OAuth et n'est pas enregistré.",
+        "data": {
+          "login_token": "Personal Login Token",
+          "folder_path": "Chemin du dossier de sauvegarde",
+          "device": "Appareil Jottacloud",
+          "hard_delete": "Supprimer définitivement les anciennes sauvegardes (ignorer la corbeille)"
+        },
+        "data_description": {
+          "login_token": "Jeton de connexion personnel à usage unique généré dans la sécurité du compte Jottacloud.",
+          "folder_path": "Point de montage et sous-dossier, p. ex. Archive/HomeAssistant ou Sync/HomeAssistant.",
+          "device": "Nom de l'appareil Jottacloud par défaut (généralement 'Jotta').",
+          "hard_delete": "Lorsqu'activé, la rétention supprime définitivement les fichiers au lieu de les déplacer dans la corbeille Jottacloud."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Réauthentifier Jottacloud",
+        "description": "Votre session Jottacloud pour {account} a expiré ou a été révoquée. Générez un nouveau Personal Login Token sur {token_url} et collez-le ci-dessous.",
+        "data": {
+          "login_token": "Personal Login Token"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Personal Login Token invalide ou expiré.",
+      "cannot_connect": "Impossible de se connecter à Jottacloud. Veuillez réessayer plus tard.",
+      "folder_error": "Impossible d'accéder au dossier spécifié ou de le créer sur Jottacloud.",
+      "invalid_folder_path": "Veuillez saisir un chemin de dossier valide (p. ex. Archive/HomeAssistant).",
+      "invalid_device": "Veuillez saisir un nom d'appareil Jottacloud valide sans barres obliques.",
+      "wrong_account": "Le Personal Login Token appartient à un autre compte Jottacloud.",
+      "unknown": "Une erreur inattendue s'est produite."
+    },
+    "abort": {
+      "already_configured": "Ce compte Jottacloud et ce chemin de dossier sont déjà configurés.",
+      "reauth_successful": "La réauthentification auprès de Jottacloud a réussi."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Options de sauvegarde Jottacloud",
+        "description": "Configurez le dossier cible et le comportement de suppression pour les sauvegardes Home Assistant.",
+        "data": {
+          "folder_path": "Chemin du dossier de sauvegarde",
+          "device": "Appareil Jottacloud",
+          "hard_delete": "Supprimer définitivement les anciennes sauvegardes (ignorer la corbeille)"
+        },
+        "data_description": {
+          "folder_path": "Point de montage et sous-dossier, p. ex. Archive/HomeAssistant ou Sync/HomeAssistant.",
+          "device": "Nom de l'appareil Jottacloud par défaut (généralement 'Jotta').",
+          "hard_delete": "Lorsqu'activé, les anciennes sauvegardes sont supprimées définitivement au lieu d'être envoyées dans la corbeille Jottacloud."
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Échec de l'authentification auprès de Jottacloud. Veuillez vous reconnecter.",
+      "cannot_connect": "Impossible de se connecter à Jottacloud.",
+      "folder_error": "Impossible d'accéder au dossier spécifié ou de le créer sur Jottacloud.",
+      "invalid_folder_path": "Veuillez saisir un chemin de dossier valide (p. ex. Archive/HomeAssistant).",
+      "invalid_device": "Veuillez saisir un nom d'appareil Jottacloud valide sans barres obliques."
+    }
+  }
+}
