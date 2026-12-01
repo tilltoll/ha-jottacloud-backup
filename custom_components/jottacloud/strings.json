@@ -30,6 +30,7 @@
       "cannot_connect": "Unable to connect to Jottacloud. Please try again later.",
       "folder_error": "Could not access or create the specified folder on Jottacloud.",
       "invalid_folder_path": "Please enter a valid folder path (e.g. Archive/HomeAssistant).",
+      "invalid_device": "Please enter a valid Jottacloud device name without slashes.",
       "wrong_account": "The Personal Login Token belongs to a different Jottacloud account.",
       "unknown": "Unexpected error occurred."
     },
@@ -59,7 +60,8 @@
       "invalid_auth": "Authentication with Jottacloud failed. Please re-authenticate.",
       "cannot_connect": "Unable to connect to Jottacloud.",
       "folder_error": "Could not access or create the specified folder on Jottacloud.",
-      "invalid_folder_path": "Please enter a valid folder path (e.g. Archive/HomeAssistant)."
+      "invalid_folder_path": "Please enter a valid folder path (e.g. Archive/HomeAssistant).",
+      "invalid_device": "Please enter a valid Jottacloud device name without slashes."
     }
   }
 }

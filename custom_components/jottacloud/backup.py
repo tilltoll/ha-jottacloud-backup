@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import AsyncIterator, Callable, Coroutine
 import json
 import logging
@@ -16,14 +17,20 @@ from homeassistant.components.backup import (
 )
 from homeassistant.core import HomeAssistant, callback
 
-from . import JottacloudConfigEntry
+from . import JottacloudConfigEntry, JottacloudRuntimeData
 from .api import (
+    JottaFile,
     JottacloudAuthError,
     JottacloudClient,
     JottacloudError,
     JottacloudNotFoundError,
 )
-from .const import DATA_BACKUP_AGENT_LISTENERS, DOMAIN
+from .const import (
+    DATA_BACKUP_AGENT_LISTENERS,
+    DOMAIN,
+    MAX_METADATA_BYTES,
+    METADATA_DOWNLOAD_CONCURRENCY,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -76,18 +83,27 @@ class JottacloudBackupAgent(BackupAgent):
     domain = DOMAIN
 
     def __init__(self, hass: HomeAssistant, entry: JottacloudConfigEntry) -> None:
-        """Initialize the Jottacloud backup agent."""
+        """Initialize the Jottacloud backup agent using persistent runtime caches."""
         super().__init__()
         self._hass = hass
         self._entry = entry
-        self._client: JottacloudClient = entry.runtime_data
+        runtime = entry.runtime_data
+        if isinstance(runtime, JottacloudRuntimeData):
+            self._client: JottacloudClient = runtime.client
+            self._metadata_cache: dict[str, tuple[str, AgentBackup]] = (
+                runtime.metadata_cache
+            )
+            self._backups_by_id: dict[str, tuple[AgentBackup, str, str]] = (
+                runtime.backups_by_id
+            )
+        else:
+            # Fallback for isolated unit-test stubs setting client directly
+            self._client = runtime
+            self._metadata_cache = {}
+            self._backups_by_id = {}
+
         self.name = entry.title
         self.unique_id = entry.entry_id
-
-        # Cache parsed metadata by (metadata_filename -> (md5, AgentBackup))
-        self._metadata_cache: dict[str, tuple[str, AgentBackup]] = {}
-        # Map backup_id -> (AgentBackup, tar_filename, metadata_filename)
-        self._backups_by_id: dict[str, tuple[AgentBackup, str, str]] = {}
 
     def _handle_api_error(self, err: Exception, action: str) -> BackupAgentError:
         """Translate Jottacloud API errors and start reauth when needed."""
@@ -102,16 +118,70 @@ class JottacloudBackupAgent(BackupAgent):
         _LOGGER.error("Jottacloud error while %s: %s", action, err)
         return BackupAgentError(f"Jottacloud error while {action}: {err}")
 
+    async def _async_fetch_single_metadata(
+        self,
+        semaphore: asyncio.Semaphore,
+        jotta_file: JottaFile,
+        tar_name: str,
+    ) -> tuple[AgentBackup, str, str] | None:
+        """Fetch or reuse cached metadata for a single backup archive."""
+        meta_name = jotta_file.name
+
+        if jotta_file.size > MAX_METADATA_BYTES:
+            _LOGGER.warning(
+                "Skipping oversized metadata file '%s' (%s bytes > %s bytes)",
+                meta_name,
+                jotta_file.size,
+                MAX_METADATA_BYTES,
+            )
+            return None
+
+        cached = self._metadata_cache.get(meta_name)
+        if cached is not None and jotta_file.md5 and cached[0] == jotta_file.md5:
+            return cached[1], tar_name, meta_name
+
+        async with semaphore:
+            try:
+                raw_bytes = await self._client.async_download_bytes(
+                    meta_name,
+                    max_bytes=MAX_METADATA_BYTES,
+                )
+                meta_dict = json.loads(raw_bytes.decode("utf-8"))
+                agent_backup = AgentBackup.from_dict(meta_dict)
+            except JottacloudNotFoundError:
+                return None
+            except JottacloudError as err:
+                raise self._handle_api_error(
+                    err, f"reading metadata '{meta_name}'"
+                ) from err
+            except (
+                UnicodeDecodeError,
+                json.JSONDecodeError,
+                KeyError,
+                TypeError,
+                ValueError,
+            ) as err:
+                _LOGGER.warning(
+                    "Skipping corrupted backup metadata file '%s' on Jottacloud: %s",
+                    meta_name,
+                    err,
+                )
+                return None
+
+        if jotta_file.md5:
+            self._metadata_cache[meta_name] = (jotta_file.md5, agent_backup)
+        return agent_backup, tar_name, meta_name
+
     async def _async_refresh_backups(self) -> dict[str, tuple[AgentBackup, str, str]]:
-        """List files on Jottacloud and resolve valid backup entries."""
+        """List files on Jottacloud and resolve valid backup entries concurrently."""
         try:
             files = await self._client.async_list_files()
         except JottacloudError as err:
             raise self._handle_api_error(err, "listing backups") from err
 
         existing_names = {f.name for f in files}
+        candidates: list[tuple[JottaFile, str]] = []
         active_meta_names: set[str] = set()
-        resolved: dict[str, tuple[AgentBackup, str, str]] = {}
 
         for jotta_file in files:
             if not jotta_file.name.endswith(METADATA_SUFFIX):
@@ -128,41 +198,30 @@ class JottacloudBackupAgent(BackupAgent):
                 continue
 
             active_meta_names.add(meta_name)
+            candidates.append((jotta_file, tar_name))
 
-            cached = self._metadata_cache.get(meta_name)
-            if cached is not None and jotta_file.md5 and cached[0] == jotta_file.md5:
-                agent_backup = cached[1]
-            else:
-                try:
-                    raw_bytes = await self._client.async_download_bytes(meta_name)
-                    meta_dict = json.loads(raw_bytes.decode("utf-8"))
-                    agent_backup = AgentBackup.from_dict(meta_dict)
-                except JottacloudNotFoundError:
-                    continue
-                except JottacloudError as err:
-                    raise self._handle_api_error(
-                        err, f"reading metadata '{meta_name}'"
-                    ) from err
-                except (UnicodeDecodeError, json.JSONDecodeError, KeyError, TypeError, ValueError) as err:
-                    _LOGGER.warning(
-                        "Skipping corrupted backup metadata file '%s' on Jottacloud: %s",
-                        meta_name,
-                        err,
-                    )
-                    continue
+        semaphore = asyncio.Semaphore(METADATA_DOWNLOAD_CONCURRENCY)
+        results = await asyncio.gather(
+            *(
+                self._async_fetch_single_metadata(semaphore, jotta_file, tar_name)
+                for jotta_file, tar_name in candidates
+            )
+        )
 
-                if jotta_file.md5:
-                    self._metadata_cache[meta_name] = (jotta_file.md5, agent_backup)
+        resolved: dict[str, tuple[AgentBackup, str, str]] = {}
+        for item in results:
+            if item is not None:
+                agent_backup, tar_name, meta_name = item
+                resolved[agent_backup.backup_id] = (agent_backup, tar_name, meta_name)
 
-            resolved[agent_backup.backup_id] = (agent_backup, tar_name, meta_name)
-
-        # Prune deleted metadata files from cache
+        # Prune deleted metadata files from persistent cache
         for stale_name in list(self._metadata_cache):
             if stale_name not in active_meta_names:
                 del self._metadata_cache[stale_name]
 
-        self._backups_by_id = resolved
-        return resolved
+        self._backups_by_id.clear()
+        self._backups_by_id.update(resolved)
+        return self._backups_by_id
 
     async def _async_resolve_backup(
         self, backup_id: str
@@ -187,9 +246,13 @@ class JottacloudBackupAgent(BackupAgent):
             return await self._client.async_download_stream(tar_name)
         except JottacloudNotFoundError as err:
             self._backups_by_id.pop(backup_id, None)
-            raise BackupNotFound(f"Backup {backup_id} not found on Jottacloud") from err
+            raise BackupNotFound(
+                f"Backup {backup_id} not found on Jottacloud"
+            ) from err
         except JottacloudError as err:
-            raise self._handle_api_error(err, f"downloading backup {backup_id}") from err
+            raise self._handle_api_error(
+                err, f"downloading backup {backup_id}"
+            ) from err
 
     async def async_upload_backup(
         self,
@@ -229,12 +292,16 @@ class JottacloudBackupAgent(BackupAgent):
             try:
                 await self._client.async_delete_file(meta_name)
             except JottacloudNotFoundError:
-                _LOGGER.debug("Metadata file '%s' already missing during delete", meta_name)
+                _LOGGER.debug(
+                    "Metadata file '%s' already missing during delete", meta_name
+                )
 
             try:
                 await self._client.async_delete_file(tar_name)
             except JottacloudNotFoundError:
-                _LOGGER.debug("Archive file '%s' already missing during delete", tar_name)
+                _LOGGER.debug(
+                    "Archive file '%s' already missing during delete", tar_name
+                )
         except JottacloudError as err:
             raise self._handle_api_error(err, f"deleting backup {backup_id}") from err
 

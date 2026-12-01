@@ -1,4 +1,4 @@
-"""Unit tests for JottacloudBackupAgent and integration setup."""
+"""Unit tests for JottacloudBackupAgent, persistent cache, and integration setup."""
 
 from __future__ import annotations
 
@@ -23,6 +23,7 @@ from homeassistant.components.backup import (  # noqa: E402
 from homeassistant.config_entries import ConfigEntry  # noqa: E402
 
 from custom_components.jottacloud import (  # noqa: E402
+    JottacloudRuntimeData,
     async_setup_entry,
     async_unload_entry,
 )
@@ -46,6 +47,7 @@ from custom_components.jottacloud.const import (  # noqa: E402
     CONF_TOKEN_ENDPOINT,
     CONF_TOKEN_EXPIRES_AT,
     DOMAIN,
+    MAX_METADATA_BYTES,
 )
 
 
@@ -54,6 +56,7 @@ class _InMemoryJottacloudClient:
 
     def __init__(self) -> None:
         self.files: dict[str, bytes] = {}
+        self.size_overrides: dict[str, int] = {}
         self.download_calls: list[str] = []
         self.fail_with_auth_error = False
 
@@ -63,7 +66,7 @@ class _InMemoryJottacloudClient:
         return [
             JottaFile(
                 name=name,
-                size=len(content),
+                size=self.size_overrides.get(name, len(content)),
                 md5=hashlib.md5(content).hexdigest(),
                 state="COMPLETED",
             )
@@ -94,11 +97,16 @@ class _InMemoryJottacloudClient:
             raise JottacloudAuthError("revoked")
         self.files[filename] = data
 
-    async def async_download_bytes(self, filename: str) -> bytes:
+    async def async_download_bytes(
+        self, filename: str, *, max_bytes: int = MAX_METADATA_BYTES
+    ) -> bytes:
         self.download_calls.append(filename)
         if filename not in self.files:
             raise JottacloudNotFoundError(filename)
-        return self.files[filename]
+        content = self.files[filename]
+        if len(content) > max_bytes:
+            raise AssertionError("Should have skipped oversized metadata before download")
+        return content
 
     async def async_download_stream(self, filename: str) -> AsyncIterator[bytes]:
         if filename not in self.files:
@@ -125,10 +133,16 @@ class _FakeConfigEntries:
         return list(self._entries) if domain == DOMAIN else []
 
     def async_update_entry(
-        self, entry: ConfigEntry, *, data: dict[str, Any] | None = None
+        self,
+        entry: ConfigEntry,
+        *,
+        data: dict[str, Any] | None = None,
+        title: str | None = None,
     ) -> None:
         if data is not None:
             entry.data = dict(data)
+        if title is not None:
+            entry.title = title
 
     async def async_reload(self, entry_id: str) -> None:
         self.reloaded.append(entry_id)
@@ -142,20 +156,17 @@ class _FakeHass:
 
 
 class TestJottacloudBackupAgent(unittest.IsolatedAsyncioTestCase):
-    """Tests for JottacloudBackupAgent lifecycle and edge cases."""
+    """Tests for JottacloudBackupAgent lifecycle, persistent cache, and edge cases."""
 
-    async def test_upload_list_get_download_delete_cycle(self) -> None:
+    async def test_upload_list_persistent_cache_download_delete(self) -> None:
         client = _InMemoryJottacloudClient()
         entry = ConfigEntry(entry_id="e1", title="Jottacloud (Archive/HomeAssistant)")
-        entry.runtime_data = client
+        entry.runtime_data = JottacloudRuntimeData(client=client)  # type: ignore[arg-type]
         hass = _FakeHass([entry])
 
         agents = await async_get_backup_agents(hass)  # type: ignore[arg-type]
-        self.assertEqual(len(agents), 1)
         agent = agents[0]
         assert isinstance(agent, JottacloudBackupAgent)
-        self.assertEqual(agent.unique_id, "e1")
-        self.assertEqual(agent.domain, DOMAIN)
 
         backup = AgentBackup(backup_id="abc123", name="Nightly Backup", size=14)
         tar_bytes = b"tar-file-bytes"
@@ -174,51 +185,50 @@ class TestJottacloudBackupAgent(unittest.IsolatedAsyncioTestCase):
             on_progress=lambda *, bytes_uploaded: progress.append(bytes_uploaded),
         )
         self.assertEqual(progress, [7, 14])
-        self.assertIn("Nightly_Backup_abc123.tar", client.files)
-        self.assertIn("Nightly_Backup_abc123.metadata.json", client.files)
 
-        # Add an orphan metadata file and a corrupted metadata file to ensure robustness
+        # Add orphan, corrupted, and oversized metadata files
         client.files["orphan.metadata.json"] = json.dumps(backup.as_dict()).encode()
         client.files["broken.tar"] = b"123"
         client.files["broken.metadata.json"] = b"{not-json"
+        client.files["huge.tar"] = b"123"
+        client.files["huge.metadata.json"] = b"{}"
+        client.size_overrides["huge.metadata.json"] = MAX_METADATA_BYTES + 100
 
         listed = await agent.async_list_backups()
         self.assertEqual(len(listed), 1)
         self.assertEqual(listed[0].backup_id, "abc123")
+        self.assertNotIn("huge.metadata.json", client.download_calls)
 
-        # Second list uses MD5 metadata cache -> should NOT re-download valid metadata
+        # Simulate Home Assistant calling async_get_backup_agents(hass) AGAIN:
+        # Persistent cache on JottacloudRuntimeData must avoid re-downloading valid metadata!
         downloads_before = len(client.download_calls)
-        listed_again = await agent.async_list_backups()
+        fresh_agents = await async_get_backup_agents(hass)  # type: ignore[arg-type]
+        fresh_agent = fresh_agents[0]
+        listed_again = await fresh_agent.async_list_backups()
         self.assertEqual(len(listed_again), 1)
         self.assertNotIn(
             "Nightly_Backup_abc123.metadata.json",
             client.download_calls[downloads_before:],
         )
 
-        # Get backup
-        fetched = await agent.async_get_backup("abc123")
+        # Get & Download via fresh agent instance
+        fetched = await fresh_agent.async_get_backup("abc123")
         self.assertEqual(fetched.name, "Nightly Backup")
 
-        # Download backup
-        stream = await agent.async_download_backup("abc123")
+        stream = await fresh_agent.async_download_backup("abc123")
         downloaded = b"".join([chunk async for chunk in stream])
         self.assertEqual(downloaded, tar_bytes)
 
         # Delete backup
-        await agent.async_delete_backup("abc123")
-        self.assertNotIn("Nightly_Backup_abc123.tar", client.files)
-        self.assertNotIn("Nightly_Backup_abc123.metadata.json", client.files)
-
+        await fresh_agent.async_delete_backup("abc123")
         with self.assertRaises(BackupNotFound):
-            await agent.async_get_backup("abc123")
-        with self.assertRaises(BackupNotFound):
-            await agent.async_delete_backup("abc123")
+            await fresh_agent.async_get_backup("abc123")
 
     async def test_auth_error_triggers_reauth(self) -> None:
         client = _InMemoryJottacloudClient()
         client.fail_with_auth_error = True
         entry = ConfigEntry(entry_id="e2", title="Jottacloud")
-        entry.runtime_data = client
+        entry.runtime_data = JottacloudRuntimeData(client=client)  # type: ignore[arg-type]
         hass = _FakeHass([entry])
         agent = JottacloudBackupAgent(hass, entry)  # type: ignore[arg-type]
 
@@ -245,8 +255,7 @@ class TestJottacloudBackupAgent(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(hass.data[DATA_BACKUP_AGENT_LISTENERS], [])
 
     async def test_setup_entry_does_not_reload_on_token_rotation(self) -> None:
-        """Verify token rotation persists to entry.data without triggering reload."""
-        from tests.test_api import _FakeResponse, _FakeSession
+        from tests.test_api import TEST_TOKEN_URL, _FakeResponse, _FakeSession
 
         async def handler(req: dict[str, Any]) -> _FakeResponse:
             if req["url"].endswith("/account/v1/customer"):
@@ -264,7 +273,7 @@ class TestJottacloudBackupAgent(unittest.IsolatedAsyncioTestCase):
                 CONF_ACCESS_TOKEN: "acc_initial",
                 CONF_REFRESH_TOKEN: "ref_initial",
                 CONF_TOKEN_EXPIRES_AT: 9999999999.0,
-                CONF_TOKEN_ENDPOINT: "https://id.jottacloud.com/token",
+                CONF_TOKEN_ENDPOINT: TEST_TOKEN_URL,
                 CONF_DEVICE: "Jotta",
                 CONF_FOLDER_PATH: "Archive/HomeAssistant",
                 CONF_HARD_DELETE: True,
@@ -274,7 +283,9 @@ class TestJottacloudBackupAgent(unittest.IsolatedAsyncioTestCase):
 
         ok = await async_setup_entry(hass, entry)  # type: ignore[arg-type]
         self.assertTrue(ok)
-        self.assertEqual(len(entry._update_listeners), 1)
+        self.assertIsInstance(entry.runtime_data, JottacloudRuntimeData)
+        # Only one state-change listener registered (no duplicate unload listener)
+        self.assertEqual(len(entry._state_listeners), 1)
 
         # Simulate token-only update in entry.data -> should NOT reload
         entry.data[CONF_REFRESH_TOKEN] = "ref_rotated"

@@ -30,6 +30,7 @@
       "cannot_connect": "Verbindung zu Jottacloud fehlgeschlagen. Bitte später erneut versuchen.",
       "folder_error": "Der angegebene Zielordner konnte in Jottacloud nicht geöffnet oder erstellt werden.",
       "invalid_folder_path": "Bitte gib einen gültigen Ordnerpfad an (z. B. Archive/HomeAssistant).",
+      "invalid_device": "Bitte gib einen gültigen Jottacloud-Gerätenamen ohne Schrägstriche an.",
       "wrong_account": "Das Personal Login Token gehört zu einem anderen Jottacloud-Konto.",
       "unknown": "Ein unerwarteter Fehler ist aufgetreten."
     },
@@ -59,7 +60,8 @@
       "invalid_auth": "Authentifizierung bei Jottacloud fehlgeschlagen. Bitte neu anmelden.",
       "cannot_connect": "Verbindung zu Jottacloud fehlgeschlagen.",
       "folder_error": "Der angegebene Zielordner konnte in Jottacloud nicht geöffnet oder erstellt werden.",
-      "invalid_folder_path": "Bitte gib einen gültigen Ordnerpfad an (z. B. Archive/HomeAssistant)."
+      "invalid_folder_path": "Bitte gib einen gültigen Ordnerpfad an (z. B. Archive/HomeAssistant).",
+      "invalid_device": "Bitte gib einen gültigen Jottacloud-Gerätenamen ohne Schrägstriche an."
     }
   }
 }

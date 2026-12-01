@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass, field
 import logging
+from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
@@ -34,7 +36,19 @@ from .const import (
 
 _LOGGER = logging.getLogger(__name__)
 
-JottacloudConfigEntry = ConfigEntry[JottacloudClient]
+
+@dataclass
+class JottacloudRuntimeData:
+    """Persistent runtime state shared across BackupAgent invocations."""
+
+    client: JottacloudClient
+    # metadata_filename -> (md5, AgentBackup)
+    metadata_cache: dict[str, tuple[str, Any]] = field(default_factory=dict)
+    # backup_id -> (AgentBackup, tar_filename, metadata_filename)
+    backups_by_id: dict[str, tuple[Any, str, str]] = field(default_factory=dict)
+
+
+JottacloudConfigEntry = ConfigEntry[JottacloudRuntimeData]
 
 
 def _get_effective_settings(entry: ConfigEntry) -> tuple[str, str, bool]:
@@ -84,17 +98,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: JottacloudConfigEntry) -
         }
         hass.config_entries.async_update_entry(entry, data=updated_data)
 
-    client = JottacloudClient(
-        session,
-        jfs_username=str(entry.data[CONF_JFS_USERNAME]),
-        tokens=tokens,
-        device=device,
-        folder_path=folder_path,
-        hard_delete=hard_delete,
-        on_token_update=_on_token_update,
-    )
-
     try:
+        client = JottacloudClient(
+            session,
+            jfs_username=str(entry.data[CONF_JFS_USERNAME]),
+            tokens=tokens,
+            device=device,
+            folder_path=folder_path,
+            hard_delete=hard_delete,
+            on_token_update=_on_token_update,
+        )
         await client.async_validate_connection()
     except JottacloudAuthError as err:
         raise ConfigEntryAuthFailed(
@@ -105,7 +118,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: JottacloudConfigEntry) -
             f"Unable to connect to Jottacloud: {err}"
         ) from err
 
-    entry.runtime_data = client
+    entry.runtime_data = JottacloudRuntimeData(client=client)
 
     applied_settings = (folder_path, device, hard_delete)
 
@@ -124,7 +137,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: JottacloudConfigEntry) -
             listener()
 
     entry.async_on_unload(entry.async_on_state_change(_async_notify_backup_listeners))
-    entry.async_on_unload(_async_notify_backup_listeners)
 
     _LOGGER.debug(
         "Jottacloud backup agent initialized for %s (%s/%s)",

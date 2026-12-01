@@ -2,6 +2,26 @@
 
 All notable changes to **Jottacloud Backup for Home Assistant** will be documented in this file.
 
+## [1.1.0] - 2026-12-01
+
+### Security
+- Enforce strict HTTPS and Jottacloud domain allowlist (`*.jottacloud.com`, `*.jotta.cloud`, no raw IPs, no redirects) for OIDC discovery, token endpoints, and upload URLs.
+- Reject path traversal segments (`.`, `..`), slashes in device/filenames, and control characters across JFS and allocation paths.
+- Use `defusedxml` for parsing Jottacloud XML directory responses and enforce maximum XML and `.metadata.json` payload sizes (`1 MiB` metadata cap).
+- Sanitize and redact HTTP error responses (`upload_url`, `upload_id`, OAuth tokens) before logging or raising exceptions.
+- Add `diagnostics.py` with `async_redact_data` for safe troubleshooting dumps.
+
+### Performance
+- Persist metadata and backup ID caches on `entry.runtime_data` (`JottacloudRuntimeData`) across `async_get_backup_agents` invocations.
+- Download uncached `.metadata.json` files concurrently (`asyncio.Semaphore(5)`).
+- Cache folder existence checks (`_folder_ensured`) per client session to eliminate redundant `mkDir` round-trips on every upload (with automatic 404 recovery).
+- Increase streaming `CHUNK_SIZE` to `256 KiB` and proactive `TOKEN_REFRESH_MARGIN_SECONDS` to `300 s`.
+
+### Fixed & Improved
+- Update config entry title automatically when changing `folder_path` in the Options Flow and trigger Home Assistant re-authentication if options validation encounters an expired session.
+- Remove duplicate backup listener callback on entry unload and replace production `assert` with explicit exception handling.
+- Expand unit test suite to cover security validations, cache persistence, `config_flow.py`, and `diagnostics.py`.
+
 ## [1.0.2] - 2026-11-29
 
 ### Added

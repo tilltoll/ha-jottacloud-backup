@@ -1,7 +1,8 @@
-"""Lightweight stubs for aiohttp and homeassistant when running tests standalone."""
+"""Lightweight stubs for aiohttp, voluptuous, and homeassistant when running tests standalone."""
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 import sys
 import types
@@ -9,9 +10,39 @@ from typing import Any, Generic, TypeVar
 
 _T = TypeVar("_T")
 
+REDACTED = "**REDACTED**"
+
+
+class AbortFlow(Exception):
+    """Stub AbortFlow exception mimicking Home Assistant's data_entry_flow."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(reason)
+        self.reason = reason
+
 
 def install_stubs() -> None:
-    """Install minimal module stubs if aiohttp/homeassistant are not installed."""
+    """Install minimal module stubs if aiohttp/voluptuous/homeassistant are not installed."""
+    if "voluptuous" not in sys.modules:
+        vol_mod = types.ModuleType("voluptuous")
+
+        class _Marker:
+            def __init__(self, key: str, default: Any = None) -> None:
+                self.schema = key
+                self.default = default
+
+        class Schema:
+            def __init__(self, schema: Any) -> None:
+                self.schema = schema
+
+            def __call__(self, data: Any) -> Any:
+                return data
+
+        vol_mod.Schema = Schema  # type: ignore[attr-defined]
+        vol_mod.Required = _Marker  # type: ignore[attr-defined]
+        vol_mod.Optional = _Marker  # type: ignore[attr-defined]
+        sys.modules["voluptuous"] = vol_mod
+
     if "aiohttp" not in sys.modules:
         aiohttp_mod = types.ModuleType("aiohttp")
 
@@ -102,11 +133,13 @@ def install_stubs() -> None:
                 title: str = "Jottacloud",
                 data: dict[str, Any] | None = None,
                 options: dict[str, Any] | None = None,
+                unique_id: str | None = None,
             ) -> None:
                 self.entry_id = entry_id
                 self.title = title
                 self.data = dict(data or {})
                 self.options = dict(options or {})
+                self.unique_id = unique_id
                 self.runtime_data: Any = None
                 self._unload_callbacks: list[Any] = []
                 self._update_listeners: list[Any] = []
@@ -127,23 +160,159 @@ def install_stubs() -> None:
             def async_start_reauth(self, hass: Any) -> None:
                 self.reauth_started = True
 
+        class ConfigFlow:
+            def __init_subclass__(cls, domain: str | None = None, **kwargs: Any) -> None:
+                super().__init_subclass__(**kwargs)
+                cls.domain = domain
+
+            def __init__(self) -> None:
+                self.hass: Any = None
+                self.context: dict[str, Any] = {}
+                self._unique_id: str | None = None
+                self._reauth_entry: ConfigEntry | None = None
+
+            async def async_set_unique_id(self, unique_id: str) -> None:
+                self._unique_id = unique_id
+
+            def _abort_if_unique_id_configured(self) -> None:
+                if self.hass is None:
+                    return
+                for existing in self.hass.config_entries.async_loaded_entries("jottacloud"):
+                    if existing.unique_id and existing.unique_id == self._unique_id:
+                        raise AbortFlow("already_configured")
+
+            def _get_reauth_entry(self) -> ConfigEntry:
+                assert self._reauth_entry is not None
+                return self._reauth_entry
+
+            def async_show_form(
+                self,
+                *,
+                step_id: str,
+                data_schema: Any = None,
+                errors: dict[str, str] | None = None,
+                description_placeholders: dict[str, str] | None = None,
+            ) -> dict[str, Any]:
+                return {
+                    "type": "form",
+                    "step_id": step_id,
+                    "data_schema": data_schema,
+                    "errors": errors or {},
+                    "description_placeholders": description_placeholders or {},
+                }
+
+            def async_create_entry(
+                self, *, title: str, data: dict[str, Any]
+            ) -> dict[str, Any]:
+                return {
+                    "type": "create_entry",
+                    "title": title,
+                    "data": data,
+                    "unique_id": self._unique_id,
+                }
+
+            def async_update_reload_and_abort(
+                self,
+                entry: ConfigEntry,
+                *,
+                data_updates: dict[str, Any],
+            ) -> dict[str, Any]:
+                entry.data.update(data_updates)
+                if self.hass is not None:
+                    self.hass.config_entries.reloaded.append(entry.entry_id)
+                return {
+                    "type": "abort",
+                    "reason": "reauth_successful",
+                }
+
+        class OptionsFlow:
+            def __init__(self) -> None:
+                self.hass: Any = None
+                self.config_entry: Any = None
+
+            def async_show_form(
+                self,
+                *,
+                step_id: str,
+                data_schema: Any = None,
+                errors: dict[str, str] | None = None,
+            ) -> dict[str, Any]:
+                return {
+                    "type": "form",
+                    "step_id": step_id,
+                    "data_schema": data_schema,
+                    "errors": errors or {},
+                }
+
+            def async_create_entry(
+                self, *, title: str = "", data: dict[str, Any]
+            ) -> dict[str, Any]:
+                return {
+                    "type": "create_entry",
+                    "title": title,
+                    "data": data,
+                }
+
         ce_mod.ConfigEntry = ConfigEntry  # type: ignore[attr-defined]
+        ce_mod.ConfigFlow = ConfigFlow  # type: ignore[attr-defined]
+        ce_mod.ConfigFlowResult = dict[str, Any]  # type: ignore[attr-defined]
+        ce_mod.OptionsFlow = OptionsFlow  # type: ignore[attr-defined]
         sys.modules["homeassistant.config_entries"] = ce_mod
 
-        # homeassistant.helpers.aiohttp_client
+        # homeassistant.helpers.aiohttp_client & selector
         helpers_mod = types.ModuleType("homeassistant.helpers")
         aiohttp_client_mod = types.ModuleType("homeassistant.helpers.aiohttp_client")
+        selector_mod = types.ModuleType("homeassistant.helpers.selector")
 
         def async_get_clientsession(hass: Any) -> Any:
             return getattr(hass, "session", None)
 
+        class TextSelectorType:
+            PASSWORD = "password"
+            TEXT = "text"
+
+        class TextSelectorConfig:
+            def __init__(self, *, type: str = "text") -> None:
+                self.type = type
+
+        class TextSelector:
+            def __init__(self, config: TextSelectorConfig | None = None) -> None:
+                self.config = config
+
+        class BooleanSelector:
+            pass
+
         aiohttp_client_mod.async_get_clientsession = async_get_clientsession  # type: ignore[attr-defined]
+        selector_mod.BooleanSelector = BooleanSelector  # type: ignore[attr-defined]
+        selector_mod.TextSelector = TextSelector  # type: ignore[attr-defined]
+        selector_mod.TextSelectorConfig = TextSelectorConfig  # type: ignore[attr-defined]
+        selector_mod.TextSelectorType = TextSelectorType  # type: ignore[attr-defined]
         sys.modules["homeassistant.helpers"] = helpers_mod
         sys.modules["homeassistant.helpers.aiohttp_client"] = aiohttp_client_mod
+        sys.modules["homeassistant.helpers.selector"] = selector_mod
 
-        # homeassistant.components.backup
+        # homeassistant.components.backup & diagnostics
         components_mod = types.ModuleType("homeassistant.components")
         backup_mod = types.ModuleType("homeassistant.components.backup")
+        diagnostics_mod = types.ModuleType("homeassistant.components.diagnostics")
+
+        def async_redact_data(data: Any, to_redact: Iterable[Any]) -> Any:
+            redact_set = set(to_redact)
+            if isinstance(data, dict):
+                return {
+                    k: (
+                        REDACTED
+                        if k in redact_set and v is not None
+                        else async_redact_data(v, redact_set)
+                    )
+                    for k, v in data.items()
+                }
+            if isinstance(data, list):
+                return [async_redact_data(item, redact_set) for item in data]
+            return data
+
+        diagnostics_mod.async_redact_data = async_redact_data  # type: ignore[attr-defined]
+        diagnostics_mod.REDACTED = REDACTED  # type: ignore[attr-defined]
 
         class BackupAgentError(Exception):
             pass
@@ -212,3 +381,4 @@ def install_stubs() -> None:
         backup_mod.suggested_filename = suggested_filename  # type: ignore[attr-defined]
         sys.modules["homeassistant.components"] = components_mod
         sys.modules["homeassistant.components.backup"] = backup_mod
+        sys.modules["homeassistant.components.diagnostics"] = diagnostics_mod

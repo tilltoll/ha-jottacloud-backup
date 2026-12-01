@@ -23,6 +23,7 @@ from homeassistant.helpers.selector import (
     TextSelectorType,
 )
 
+from . import JottacloudRuntimeData
 from .api import (
     JottacloudAuthError,
     JottacloudClient,
@@ -31,6 +32,7 @@ from .api import (
     TokenBundle,
     async_exchange_login_token,
     parse_folder_path,
+    validate_single_segment,
 )
 from .const import (
     CONF_ACCESS_TOKEN,
@@ -53,17 +55,41 @@ from .const import (
 _LOGGER = logging.getLogger(__name__)
 
 
-def _normalize_folder_path(raw_path: str) -> str:
-    """Normalize a folder path into 'Mountpoint' or 'Mountpoint/Sub/Path'."""
-    mountpoint, subpath = parse_folder_path(raw_path)
-    return f"{mountpoint}/{subpath}" if subpath else mountpoint
+def _validate_and_normalize_inputs(
+    raw_folder: str, raw_device: str
+) -> tuple[str | None, str | None, dict[str, str]]:
+    """Validate folder path and device name, returning (folder_path, device, errors)."""
+    errors: dict[str, str] = {}
+    folder_path: str | None = None
+    device: str | None = None
+
+    if not raw_folder.strip().strip("/"):
+        errors[CONF_FOLDER_PATH] = "invalid_folder_path"
+    else:
+        try:
+            mountpoint, subpath = parse_folder_path(raw_folder)
+            validate_single_segment(mountpoint, field_name="mountpoint")
+            folder_path = f"{mountpoint}/{subpath}" if subpath else mountpoint
+        except JottacloudError:
+            errors[CONF_FOLDER_PATH] = "invalid_folder_path"
+
+    candidate_device = raw_device.strip() or DEFAULT_DEVICE
+    try:
+        device = validate_single_segment(candidate_device, field_name="device")
+    except JottacloudError:
+        errors[CONF_DEVICE] = "invalid_device"
+
+    return folder_path, device, errors
 
 
 def _build_unique_id(jfs_username: str, device: str, folder_path: str) -> str:
     """Create a stable unique ID per Jottacloud account + target folder."""
-    normalized = _normalize_folder_path(folder_path)
-    clean_device = device.strip() or DEFAULT_DEVICE
-    return f"{jfs_username}_{clean_device}_{normalized}".lower()
+    return f"{jfs_username}_{device}_{folder_path}".lower()
+
+
+def _build_entry_title(account_label: str, folder_path: str) -> str:
+    """Build a human-readable config entry title."""
+    return f"Jottacloud ({account_label} – {folder_path})"
 
 
 class JottacloudConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -85,14 +111,15 @@ class JottacloudConfigFlow(ConfigFlow, domain=DOMAIN):
 
         if user_input is not None:
             login_token = str(user_input.get(CONF_LOGIN_TOKEN, "")).strip()
-            raw_folder = str(user_input.get(CONF_FOLDER_PATH, DEFAULT_FOLDER_PATH)).strip()
-            device = str(user_input.get(CONF_DEVICE, DEFAULT_DEVICE)).strip() or DEFAULT_DEVICE
+            raw_folder = str(user_input.get(CONF_FOLDER_PATH, DEFAULT_FOLDER_PATH))
+            raw_device = str(user_input.get(CONF_DEVICE, DEFAULT_DEVICE))
             hard_delete = bool(user_input.get(CONF_HARD_DELETE, DEFAULT_HARD_DELETE))
 
-            if not raw_folder.strip("/"):
-                errors[CONF_FOLDER_PATH] = "invalid_folder_path"
-            else:
-                folder_path = _normalize_folder_path(raw_folder)
+            folder_path, device, errors = _validate_and_normalize_inputs(
+                raw_folder, raw_device
+            )
+
+            if not errors and folder_path is not None and device is not None:
                 session = async_get_clientsession(self.hass)
                 try:
                     tokens, customer = await async_exchange_login_token(
@@ -122,8 +149,10 @@ class JottacloudConfigFlow(ConfigFlow, domain=DOMAIN):
                     await self.async_set_unique_id(unique_id)
                     self._abort_if_unique_id_configured()
 
-                    account_label = customer.email or customer.name or customer.username
-                    title = f"Jottacloud ({account_label} – {folder_path})"
+                    account_label = (
+                        customer.email or customer.name or customer.username
+                    )
+                    title = _build_entry_title(account_label, folder_path)
 
                     return self.async_create_entry(
                         title=title,
@@ -265,20 +294,21 @@ class JottacloudOptionsFlow(OptionsFlow):
         )
 
         if user_input is not None:
-            raw_folder = str(user_input.get(CONF_FOLDER_PATH, current_folder)).strip()
-            device = str(user_input.get(CONF_DEVICE, current_device)).strip() or DEFAULT_DEVICE
+            raw_folder = str(user_input.get(CONF_FOLDER_PATH, current_folder))
+            raw_device = str(user_input.get(CONF_DEVICE, current_device))
             hard_delete = bool(user_input.get(CONF_HARD_DELETE, current_hard_delete))
 
-            if not raw_folder.strip("/"):
-                errors[CONF_FOLDER_PATH] = "invalid_folder_path"
-            else:
-                folder_path = _normalize_folder_path(raw_folder)
+            folder_path, device, errors = _validate_and_normalize_inputs(
+                raw_folder, raw_device
+            )
+
+            if not errors and folder_path is not None and device is not None:
                 mountpoint, subpath = parse_folder_path(folder_path)
-                existing_client: JottacloudClient | None = getattr(
-                    self.config_entry, "runtime_data", None
-                )
-                if isinstance(existing_client, JottacloudClient):
-                    client = existing_client
+                runtime = getattr(self.config_entry, "runtime_data", None)
+                if isinstance(runtime, JottacloudRuntimeData):
+                    client = runtime.client
+                elif isinstance(runtime, JottacloudClient):
+                    client = runtime
                 else:
                     session = async_get_clientsession(self.hass)
                     tokens = TokenBundle(
@@ -319,15 +349,29 @@ class JottacloudOptionsFlow(OptionsFlow):
                         hard_delete=hard_delete,
                         on_token_update=_persist_tokens,
                     )
+
                 try:
                     await client.async_ensure_folder_path(device, mountpoint, subpath)
                 except JottacloudAuthError:
+                    self.config_entry.async_start_reauth(self.hass)
                     errors["base"] = "invalid_auth"
                 except JottacloudConnectionError:
                     errors["base"] = "cannot_connect"
                 except JottacloudError:
                     errors["base"] = "folder_error"
                 else:
+                    account_label = str(
+                        self.config_entry.data.get(CONF_ACCOUNT_EMAIL)
+                        or self.config_entry.data.get(CONF_JFS_USERNAME, "")
+                    )
+                    if account_label:
+                        new_title = _build_entry_title(account_label, folder_path)
+                        if new_title != self.config_entry.title:
+                            self.hass.config_entries.async_update_entry(
+                                self.config_entry,
+                                title=new_title,
+                            )
+
                     return self.async_create_entry(
                         data={
                             CONF_FOLDER_PATH: folder_path,
