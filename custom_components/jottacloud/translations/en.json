@@ -79,7 +79,7 @@
       "message": "Unable to connect to Jottacloud: {error}"
     },
     "verify_folder_failed": {
-      "message": "Failed to verify Jottacloud folder '{path}': {error}"
+      "message": "Failed to verify Jottacloud folder {path}: {error}"
     }
   }
 }

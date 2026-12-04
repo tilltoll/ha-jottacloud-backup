@@ -79,7 +79,7 @@
       "message": "Verbindung zu Jottacloud fehlgeschlagen: {error}"
     },
     "verify_folder_failed": {
-      "message": "Überprüfung des Jottacloud-Ordners '{path}' fehlgeschlagen: {error}"
+      "message": "Überprüfung des Jottacloud-Ordners {path} fehlgeschlagen: {error}"
     }
   }
 }

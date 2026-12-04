@@ -2,6 +2,11 @@
 
 All notable changes to **Jottacloud Backup for Home Assistant** will be documented in this file.
 
+## [1.3.1] - 2026-12-04
+
+### Fixed
+- Remove single quotes around `{path}` placeholder in `verify_folder_failed` translation strings to satisfy Hassfest translation validation.
+
 ## [1.3.0] - 2026-12-04
 
 ### Added
