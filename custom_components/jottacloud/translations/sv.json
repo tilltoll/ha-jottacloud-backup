@@ -1,0 +1,85 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Anslut Jottacloud",
+        "description": "Skapa en Personal Login Token i dina säkerhetsinställningar hos Jottacloud ({token_url}) och klistra in den nedan. Token växlas en gång mot OAuth-tokens och sparas inte.",
+        "data": {
+          "login_token": "Personal Login Token",
+          "folder_path": "Sökväg till säkerhetskopieringsmapp",
+          "device": "Jottacloud-enhet",
+          "hard_delete": "Ta bort äldre säkerhetskopior permanent (hoppa över papperskorgen)"
+        },
+        "data_description": {
+          "login_token": "Engångs-Personal Login Token från Jottaclouds kontosäkerhet.",
+          "folder_path": "Monteringspunkt och undermapp, t.ex. Archive/HomeAssistant eller Sync/HomeAssistant.",
+          "device": "Standardnamn för Jottacloud-enhet (vanligtvis 'Jotta').",
+          "hard_delete": "När aktiverat raderas filer permanent vid rensning i stället för att flyttas till Jottaclouds papperskorg."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Autentisera Jottacloud igen",
+        "description": "Din Jottacloud-session för {account} har gått ut eller återkallats. Skapa en ny Personal Login Token på {token_url} och klistra in den nedan.",
+        "data": {
+          "login_token": "Personal Login Token"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Ogiltig eller utgången Personal Login Token.",
+      "cannot_connect": "Kunde inte ansluta till Jottacloud. Försök igen senare.",
+      "folder_error": "Kunde inte komma åt eller skapa den angivna mappen i Jottacloud.",
+      "invalid_folder_path": "Ange en giltig mappsökväg (t.ex. Archive/HomeAssistant).",
+      "invalid_device": "Ange ett giltigt Jottacloud-enhetsnamn utan snedstreck.",
+      "wrong_account": "Denna Personal Login Token tillhör ett annat Jottacloud-konto.",
+      "unknown": "Ett oväntat fel uppstod."
+    },
+    "abort": {
+      "already_configured": "Detta Jottacloud-konto och denna mappsökväg är redan konfigurerade.",
+      "reauth_successful": "Omautentisering med Jottacloud lyckades."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Alternativ för Jottacloud-säkerhetskopiering",
+        "description": "Konfigurera målmapp och raderingsbeteende för säkerhetskopior i Home Assistant.",
+        "data": {
+          "folder_path": "Sökväg till säkerhetskopieringsmapp",
+          "device": "Jottacloud-enhet",
+          "hard_delete": "Ta bort äldre säkerhetskopior permanent (hoppa över papperskorgen)"
+        },
+        "data_description": {
+          "folder_path": "Monteringspunkt och undermapp, t.ex. Archive/HomeAssistant eller Sync/HomeAssistant.",
+          "device": "Standardnamn för Jottacloud-enhet (vanligtvis 'Jotta').",
+          "hard_delete": "När aktiverat raderas äldre säkerhetskopior permanent i stället för att flyttas till Jottaclouds papperskorg."
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Autentisering med Jottacloud misslyckades. Logga in igen.",
+      "cannot_connect": "Kunde inte ansluta till Jottacloud.",
+      "folder_error": "Kunde inte komma åt eller skapa den angivna mappen i Jottacloud.",
+      "invalid_folder_path": "Ange en giltig mappsökväg (t.ex. Archive/HomeAssistant).",
+      "invalid_device": "Ange ett giltigt Jottacloud-enhetsnamn utan snedstreck."
+    }
+  },
+  "entity": {
+    "button": {
+      "verify_configuration": {
+        "name": "Verifiera konfiguration"
+      }
+    }
+  },
+  "exceptions": {
+    "verify_auth_failed": {
+      "message": "Autentisering med Jottacloud misslyckades; autentisera integrationen igen"
+    },
+    "verify_connection_failed": {
+      "message": "Kunde inte ansluta till Jottacloud: {error}"
+    },
+    "verify_folder_failed": {
+      "message": "Kunde inte verifiera Jottacloud-mappen {path}: {error}"
+    }
+  }
+}

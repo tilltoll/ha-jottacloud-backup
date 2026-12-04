@@ -1,0 +1,85 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Yhdistä Jottacloud",
+        "description": "Luo Personal Login Token Jottacloud-tilisi turvallisuusasetuksissa ({token_url}) ja liitä se alle. Tunniste vaihdetaan kerran OAuth-tunnisteiksi eikä sitä tallenneta.",
+        "data": {
+          "login_token": "Personal Login Token",
+          "folder_path": "Varmuuskopiokansion polku",
+          "device": "Jottacloud-laite",
+          "hard_delete": "Poista vanhat varmuuskopiot pysyvästi (ohita roskakori)"
+        },
+        "data_description": {
+          "login_token": "Kertakäyttöinen Personal Login Token Jottacloud-tilin turvallisuusasetuksista.",
+          "folder_path": "Liitoskohta ja alikansio, esim. Archive/HomeAssistant tai Sync/HomeAssistant.",
+          "device": "Jottacloud-laitteen oletusnimi (yleensä 'Jotta').",
+          "hard_delete": "Kun käytössä, säilytyskäytäntö poistaa tiedostot pysyvästi sen sijaan, että ne siirrettäisiin Jottacloudin roskakoriin."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Todenna Jottacloud uudelleen",
+        "description": "Jottacloud-istuntosi tilille {account} on vanhentunut tai peruutettu. Luo uusi Personal Login Token osoitteessa {token_url} ja liitä se alle.",
+        "data": {
+          "login_token": "Personal Login Token"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Virheellinen tai vanhentunut Personal Login Token.",
+      "cannot_connect": "Yhteys Jottacloudiin epäonnistui. Yritä myöhemmin uudelleen.",
+      "folder_error": "Määritettyä kansiota ei voitu avata tai luoda Jottacloudissa.",
+      "invalid_folder_path": "Anna kelvollinen kansion polku (esim. Archive/HomeAssistant).",
+      "invalid_device": "Anna kelvollinen Jottacloud-laitteen nimi ilman kauttaviivoja.",
+      "wrong_account": "Personal Login Token kuuluu toiselle Jottacloud-tilille.",
+      "unknown": "Tapahtui odottamaton virhe."
+    },
+    "abort": {
+      "already_configured": "Tämä Jottacloud-tili ja kansion polku on jo määritetty.",
+      "reauth_successful": "Uudelleentodennus Jottacloudiin onnistui."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Jottacloud-varmuuskopioinnin asetukset",
+        "description": "Määritä kohdekansio ja poistotapa Home Assistant -varmuuskopioille.",
+        "data": {
+          "folder_path": "Varmuuskopiokansion polku",
+          "device": "Jottacloud-laite",
+          "hard_delete": "Poista vanhat varmuuskopiot pysyvästi (ohita roskakori)"
+        },
+        "data_description": {
+          "folder_path": "Liitoskohta ja alikansio, esim. Archive/HomeAssistant tai Sync/HomeAssistant.",
+          "device": "Jottacloud-laitteen oletusnimi (yleensä 'Jotta').",
+          "hard_delete": "Kun käytössä, vanhat varmuuskopiot poistetaan pysyvästi sen sijaan, että ne siirrettäisiin Jottacloudin roskakoriin."
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Todennus Jottacloudiin epäonnistui. Kirjaudu uudelleen.",
+      "cannot_connect": "Yhteys Jottacloudiin epäonnistui.",
+      "folder_error": "Määritettyä kansiota ei voitu avata tai luoda Jottacloudissa.",
+      "invalid_folder_path": "Anna kelvollinen kansion polku (esim. Archive/HomeAssistant).",
+      "invalid_device": "Anna kelvollinen Jottacloud-laitteen nimi ilman kauttaviivoja."
+    }
+  },
+  "entity": {
+    "button": {
+      "verify_configuration": {
+        "name": "Tarkista määritykset"
+      }
+    }
+  },
+  "exceptions": {
+    "verify_auth_failed": {
+      "message": "Jottacloud-todennus epäonnistui; todenna integraatio uudelleen"
+    },
+    "verify_connection_failed": {
+      "message": "Yhteys Jottacloudiin epäonnistui: {error}"
+    },
+    "verify_folder_failed": {
+      "message": "Jottacloud-kansion {path} tarkistus epäonnistui: {error}"
+    }
+  }
+}

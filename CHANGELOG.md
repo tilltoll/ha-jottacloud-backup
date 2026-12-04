@@ -2,6 +2,12 @@
 
 All notable changes to **Jottacloud Backup for Home Assistant** will be documented in this file.
 
+## [1.4.0] - 2026-12-04
+
+### Added
+- Added **Italian** (`it`), **Swedish** (`sv`), **Norwegian Bokmål** (`nb`), and **Finnish** (`fi`) Home Assistant UI translations (`custom_components/jottacloud/translations/{it,sv,nb,fi}.json`).
+- Added localized READMEs (`README.{it,sv,nb,fi}.md`) and installation guides (`docs/INSTALLATION.{it,sv,nb,fi}.md`), bringing total language coverage to 9 languages.
+
 ## [1.3.1] - 2026-12-04
 
 ### Fixed

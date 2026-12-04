@@ -1,0 +1,85 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connetti Jottacloud",
+        "description": "Genera un Personal Login Token nelle impostazioni di sicurezza del tuo account Jottacloud ({token_url}) e incollalo qui sotto. Il token viene scambiato una sola volta con i token OAuth e non viene salvato.",
+        "data": {
+          "login_token": "Personal Login Token",
+          "folder_path": "Percorso della cartella di backup",
+          "device": "Dispositivo Jottacloud",
+          "hard_delete": "Elimina definitivamente i vecchi backup (salta il cestino)"
+        },
+        "data_description": {
+          "login_token": "Personal Login Token monouso generato nella pagina di sicurezza dell'account Jottacloud.",
+          "folder_path": "Punto di mount e sottocartella, ad es. Archive/HomeAssistant o Sync/HomeAssistant.",
+          "device": "Nome predefinito del dispositivo Jottacloud (di solito 'Jotta').",
+          "hard_delete": "Se abilitato, la conservazione elimina definitivamente i file invece di spostarli nel cestino di Jottacloud."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Riautentica Jottacloud",
+        "description": "La sessione Jottacloud per {account} è scaduta o è stata revocata. Genera un nuovo Personal Login Token su {token_url} e incollalo qui sotto.",
+        "data": {
+          "login_token": "Personal Login Token"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Personal Login Token non valido o scaduto.",
+      "cannot_connect": "Impossibile connettersi a Jottacloud. Riprova più tardi.",
+      "folder_error": "Impossibile accedere o creare la cartella specificata su Jottacloud.",
+      "invalid_folder_path": "Inserisci un percorso cartella valido (ad es. Archive/HomeAssistant).",
+      "invalid_device": "Inserisci un nome dispositivo Jottacloud valido senza barre.",
+      "wrong_account": "Il Personal Login Token appartiene a un altro account Jottacloud.",
+      "unknown": "Si è verificato un errore imprevisto."
+    },
+    "abort": {
+      "already_configured": "Questo account Jottacloud e questo percorso cartella sono già configurati.",
+      "reauth_successful": "Riautenticazione con Jottacloud completata."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Opzioni di backup Jottacloud",
+        "description": "Configura la cartella di destinazione e il comportamento di eliminazione per i backup di Home Assistant.",
+        "data": {
+          "folder_path": "Percorso della cartella di backup",
+          "device": "Dispositivo Jottacloud",
+          "hard_delete": "Elimina definitivamente i vecchi backup (salta il cestino)"
+        },
+        "data_description": {
+          "folder_path": "Punto di mount e sottocartella, ad es. Archive/HomeAssistant o Sync/HomeAssistant.",
+          "device": "Nome predefinito del dispositivo Jottacloud (di solito 'Jotta').",
+          "hard_delete": "Se abilitato, i vecchi backup vengono eliminati definitivamente invece di essere spostati nel cestino di Jottacloud."
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Autenticazione con Jottacloud non riuscita. Effettua nuovamente l'accesso.",
+      "cannot_connect": "Impossibile connettersi a Jottacloud.",
+      "folder_error": "Impossibile accedere o creare la cartella specificata su Jottacloud.",
+      "invalid_folder_path": "Inserisci un percorso cartella valido (ad es. Archive/HomeAssistant).",
+      "invalid_device": "Inserisci un nome dispositivo Jottacloud valido senza barre."
+    }
+  },
+  "entity": {
+    "button": {
+      "verify_configuration": {
+        "name": "Verifica configurazione"
+      }
+    }
+  },
+  "exceptions": {
+    "verify_auth_failed": {
+      "message": "Autenticazione Jottacloud non riuscita; riautentica l'integrazione"
+    },
+    "verify_connection_failed": {
+      "message": "Impossibile connettersi a Jottacloud: {error}"
+    },
+    "verify_folder_failed": {
+      "message": "Impossibile verificare la cartella Jottacloud {path}: {error}"
+    }
+  }
+}

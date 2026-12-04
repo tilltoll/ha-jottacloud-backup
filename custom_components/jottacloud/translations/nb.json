@@ -1,0 +1,85 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Koble til Jottacloud",
+        "description": "Opprett en Personal Login Token i sikkerhetsinnstillingene dine hos Jottacloud ({token_url}) og lim den inn nedenfor. Tokenet veksles én gang mot OAuth-tokens og lagres ikke.",
+        "data": {
+          "login_token": "Personal Login Token",
+          "folder_path": "Mappesti for sikkerhetskopier",
+          "device": "Jottacloud-enhet",
+          "hard_delete": "Slett eldre sikkerhetskopier permanent (hopp over papirkurven)"
+        },
+        "data_description": {
+          "login_token": "Engangs Personal Login Token fra kontosikkerhet i Jottacloud.",
+          "folder_path": "Monteringspunkt og undermappe, f.eks. Archive/HomeAssistant eller Sync/HomeAssistant.",
+          "device": "Standard enhetsnavn i Jottacloud (vanligvis 'Jotta').",
+          "hard_delete": "Når aktivert, slettes filer permanent ved opprydding i stedet for å flyttes til papirkurven i Jottacloud."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Autentiser Jottacloud på nytt",
+        "description": "Jottacloud-økten din for {account} har utløpt eller blitt tilbakekalt. Opprett en ny Personal Login Token på {token_url} og lim den inn nedenfor.",
+        "data": {
+          "login_token": "Personal Login Token"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Ugyldig eller utløpt Personal Login Token.",
+      "cannot_connect": "Kunne ikke koble til Jottacloud. Prøv igjen senere.",
+      "folder_error": "Kunne ikke åpne eller opprette den angitte mappen i Jottacloud.",
+      "invalid_folder_path": "Skriv inn en gyldig mappesti (f.eks. Archive/HomeAssistant).",
+      "invalid_device": "Skriv inn et gyldig enhetsnavn for Jottacloud uten skråstreker.",
+      "wrong_account": "Denne Personal Login Token tilhører en annen Jottacloud-konto.",
+      "unknown": "Det oppstod en uventet feil."
+    },
+    "abort": {
+      "already_configured": "Denne Jottacloud-kontoen og mappestien er allerede konfigurert.",
+      "reauth_successful": "Ny autentisering mot Jottacloud var vellykket."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Alternativer for Jottacloud-sikkerhetskopi",
+        "description": "Konfigurer målmappe og sletteatferd for Home Assistant-sikkerhetskopier.",
+        "data": {
+          "folder_path": "Mappesti for sikkerhetskopier",
+          "device": "Jottacloud-enhet",
+          "hard_delete": "Slett eldre sikkerhetskopier permanent (hopp over papirkurven)"
+        },
+        "data_description": {
+          "folder_path": "Monteringspunkt og undermappe, f.eks. Archive/HomeAssistant eller Sync/HomeAssistant.",
+          "device": "Standard enhetsnavn i Jottacloud (vanligvis 'Jotta').",
+          "hard_delete": "Når aktivert, slettes eldre sikkerhetskopier permanent i stedet for å bli flyttet til papirkurven i Jottacloud."
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Autentisering mot Jottacloud mislyktes. Logg inn på nytt.",
+      "cannot_connect": "Kunne ikke koble til Jottacloud.",
+      "folder_error": "Kunne ikke åpne eller opprette den angitte mappen i Jottacloud.",
+      "invalid_folder_path": "Skriv inn en gyldig mappesti (f.eks. Archive/HomeAssistant).",
+      "invalid_device": "Skriv inn et gyldig enhetsnavn for Jottacloud uten skråstreker."
+    }
+  },
+  "entity": {
+    "button": {
+      "verify_configuration": {
+        "name": "Bekreft konfigurasjon"
+      }
+    }
+  },
+  "exceptions": {
+    "verify_auth_failed": {
+      "message": "Autentisering mot Jottacloud mislyktes; autentiser integrasjonen på nytt"
+    },
+    "verify_connection_failed": {
+      "message": "Kunne ikke koble til Jottacloud: {error}"
+    },
+    "verify_folder_failed": {
+      "message": "Kunne ikke bekrefte Jottacloud-mappen {path}: {error}"
+    }
+  }
+}

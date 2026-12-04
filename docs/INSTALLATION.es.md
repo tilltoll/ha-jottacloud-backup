@@ -1,6 +1,6 @@
 # Guía de instalación y configuración (Español)
 
-🇬🇧 **[English](INSTALLATION.md)** | 🇩🇪 **[Deutsch](INSTALLATION.de.md)** | 🇪🇸 **Español** | 🇫🇷 **[Français](INSTALLATION.fr.md)** | 🇵🇱 **[Polski](INSTALLATION.pl.md)** | 🏠 **[Volver al README](../README.es.md)**
+🇬🇧 **[English](INSTALLATION.md)** | 🇩🇪 **[Deutsch](INSTALLATION.de.md)** | 🇪🇸 **Español** | 🇫🇷 **[Français](INSTALLATION.fr.md)** | 🇮🇹 **[Italiano](INSTALLATION.it.md)** | 🇳🇴 **[Norsk](INSTALLATION.nb.md)** | 🇵🇱 **[Polski](INSTALLATION.pl.md)** | 🇸🇪 **[Svenska](INSTALLATION.sv.md)** | 🇫🇮 **[Suomi](INSTALLATION.fi.md)** | 🏠 **[Volver al README](../README.es.md)**
 
 Esta guía explica paso a paso cómo instalar, configurar y verificar la integración **Jottacloud Backup** en Home Assistant.
 
