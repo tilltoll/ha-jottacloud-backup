@@ -2,6 +2,11 @@
 
 All notable changes to **Jottacloud Backup for Home Assistant** will be documented in this file.
 
+## [1.3.0] - 2026-12-04
+
+### Added
+- Add diagnostic **Verify configuration** button entity (`button.py`, `icons.json`) that actively verifies Jottacloud OAuth authentication, target folder write access (`mkDir` uncached), and JFS directory listing, with live status attributes, translated error toasts across all 5 languages (`en`, `de`, `es`, `fr`, `pl`), and a confirmation notification.
+
 ## [1.2.1] - 2026-12-01
 
 ### Changed

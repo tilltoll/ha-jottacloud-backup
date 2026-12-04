@@ -63,5 +63,23 @@
       "invalid_folder_path": "Veuillez saisir un chemin de dossier valide (p. ex. Archive/HomeAssistant).",
       "invalid_device": "Veuillez saisir un nom d'appareil Jottacloud valide sans barres obliques."
     }
+  },
+  "entity": {
+    "button": {
+      "verify_configuration": {
+        "name": "Vérifier la configuration"
+      }
+    }
+  },
+  "exceptions": {
+    "verify_auth_failed": {
+      "message": "Échec de l'authentification Jottacloud ; veuillez réauthentifier l'intégration"
+    },
+    "verify_connection_failed": {
+      "message": "Impossible de se connecter à Jottacloud : {error}"
+    },
+    "verify_folder_failed": {
+      "message": "Échec de la vérification du dossier Jottacloud '{path}' : {error}"
+    }
   }
 }

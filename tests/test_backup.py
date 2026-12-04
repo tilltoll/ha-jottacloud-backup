@@ -128,6 +128,8 @@ class _FakeConfigEntries:
     def __init__(self, entries: list[ConfigEntry]) -> None:
         self._entries = entries
         self.reloaded: list[str] = []
+        self.forwarded_platforms: list[Any] = []
+        self.unloaded_platforms: list[Any] = []
 
     def async_loaded_entries(self, domain: str) -> list[ConfigEntry]:
         return list(self._entries) if domain == DOMAIN else []
@@ -146,6 +148,17 @@ class _FakeConfigEntries:
 
     async def async_reload(self, entry_id: str) -> None:
         self.reloaded.append(entry_id)
+
+    async def async_forward_entry_setups(
+        self, entry: ConfigEntry, platforms: list[Any]
+    ) -> None:
+        self.forwarded_platforms.extend(platforms)
+
+    async def async_unload_platforms(
+        self, entry: ConfigEntry, platforms: list[Any]
+    ) -> bool:
+        self.unloaded_platforms.extend(platforms)
+        return True
 
 
 class _FakeHass:

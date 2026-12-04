@@ -96,6 +96,19 @@ def install_stubs() -> None:
         sys.modules["homeassistant.util"] = util_mod
         sys.modules["homeassistant.util.hass_dict"] = hass_dict_mod
 
+        # homeassistant.const
+        const_mod = types.ModuleType("homeassistant.const")
+
+        class Platform:
+            BUTTON = "button"
+
+        class EntityCategory:
+            DIAGNOSTIC = "diagnostic"
+
+        const_mod.Platform = Platform  # type: ignore[attr-defined]
+        const_mod.EntityCategory = EntityCategory  # type: ignore[attr-defined]
+        sys.modules["homeassistant.const"] = const_mod
+
         # homeassistant.core
         core_mod = types.ModuleType("homeassistant.core")
 
@@ -112,12 +125,26 @@ def install_stubs() -> None:
         # homeassistant.exceptions
         exc_mod = types.ModuleType("homeassistant.exceptions")
 
-        class ConfigEntryAuthFailed(Exception):
+        class HomeAssistantError(Exception):
+            def __init__(
+                self,
+                *args: Any,
+                translation_domain: str | None = None,
+                translation_key: str | None = None,
+                translation_placeholders: dict[str, str] | None = None,
+            ) -> None:
+                super().__init__(*args)
+                self.translation_domain = translation_domain
+                self.translation_key = translation_key
+                self.translation_placeholders = translation_placeholders or {}
+
+        class ConfigEntryAuthFailed(HomeAssistantError):
             pass
 
-        class ConfigEntryNotReady(Exception):
+        class ConfigEntryNotReady(HomeAssistantError):
             pass
 
+        exc_mod.HomeAssistantError = HomeAssistantError  # type: ignore[attr-defined]
         exc_mod.ConfigEntryAuthFailed = ConfigEntryAuthFailed  # type: ignore[attr-defined]
         exc_mod.ConfigEntryNotReady = ConfigEntryNotReady  # type: ignore[attr-defined]
         sys.modules["homeassistant.exceptions"] = exc_mod
@@ -287,14 +314,52 @@ def install_stubs() -> None:
         selector_mod.TextSelector = TextSelector  # type: ignore[attr-defined]
         selector_mod.TextSelectorConfig = TextSelectorConfig  # type: ignore[attr-defined]
         selector_mod.TextSelectorType = TextSelectorType  # type: ignore[attr-defined]
+
+        device_registry_mod = types.ModuleType("homeassistant.helpers.device_registry")
+        entity_platform_mod = types.ModuleType("homeassistant.helpers.entity_platform")
+
+        class DeviceEntryType:
+            SERVICE = "service"
+
+        class DeviceInfo(dict):
+            def __init__(self, **kwargs: Any) -> None:
+                super().__init__(**kwargs)
+
+        device_registry_mod.DeviceEntryType = DeviceEntryType  # type: ignore[attr-defined]
+        device_registry_mod.DeviceInfo = DeviceInfo  # type: ignore[attr-defined]
+        entity_platform_mod.AddEntitiesCallback = Any  # type: ignore[attr-defined]
+
         sys.modules["homeassistant.helpers"] = helpers_mod
         sys.modules["homeassistant.helpers.aiohttp_client"] = aiohttp_client_mod
         sys.modules["homeassistant.helpers.selector"] = selector_mod
+        sys.modules["homeassistant.helpers.device_registry"] = device_registry_mod
+        sys.modules["homeassistant.helpers.entity_platform"] = entity_platform_mod
 
-        # homeassistant.components.backup & diagnostics
+        # homeassistant.components.backup, button & diagnostics
         components_mod = types.ModuleType("homeassistant.components")
         backup_mod = types.ModuleType("homeassistant.components.backup")
+        button_mod = types.ModuleType("homeassistant.components.button")
         diagnostics_mod = types.ModuleType("homeassistant.components.diagnostics")
+
+        class ButtonEntity:
+            hass: Any = None
+            _attr_has_entity_name: bool = False
+            _attr_translation_key: str | None = None
+            _attr_entity_category: Any = None
+            _attr_unique_id: str | None = None
+            _attr_device_info: Any = None
+            _attr_extra_state_attributes: dict[str, Any] = {}
+            state_writes: int = 0
+
+            @property
+            def extra_state_attributes(self) -> dict[str, Any]:
+                return self._attr_extra_state_attributes
+
+            def async_write_ha_state(self) -> None:
+                self.state_writes += 1
+
+        button_mod.ButtonEntity = ButtonEntity  # type: ignore[attr-defined]
+        sys.modules["homeassistant.components.button"] = button_mod
 
         def async_redact_data(data: Any, to_redact: Iterable[Any]) -> Any:
             redact_set = set(to_redact)

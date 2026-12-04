@@ -7,6 +7,7 @@ import logging
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
@@ -35,6 +36,8 @@ from .const import (
 )
 
 _LOGGER = logging.getLogger(__name__)
+
+PLATFORMS: list[Platform] = [Platform.BUTTON]
 
 
 @dataclass
@@ -120,6 +123,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: JottacloudConfigEntry) -
 
     entry.runtime_data = JottacloudRuntimeData(client=client)
 
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+
     applied_settings = (folder_path, device, hard_delete)
 
     async def _async_options_updated(
@@ -149,4 +154,4 @@ async def async_setup_entry(hass: HomeAssistant, entry: JottacloudConfigEntry) -
 
 async def async_unload_entry(hass: HomeAssistant, entry: JottacloudConfigEntry) -> bool:
     """Unload a Jottacloud config entry."""
-    return True
+    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)

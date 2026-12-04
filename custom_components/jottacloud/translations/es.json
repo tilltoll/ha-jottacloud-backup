@@ -63,5 +63,23 @@
       "invalid_folder_path": "Introduce una ruta de carpeta válida (p. ej. Archive/HomeAssistant).",
       "invalid_device": "Introduce un nombre de dispositivo de Jottacloud válido sin barras."
     }
+  },
+  "entity": {
+    "button": {
+      "verify_configuration": {
+        "name": "Verificar configuración"
+      }
+    }
+  },
+  "exceptions": {
+    "verify_auth_failed": {
+      "message": "Error de autenticación con Jottacloud; vuelve a autenticar la integración"
+    },
+    "verify_connection_failed": {
+      "message": "No se pudo conectar con Jottacloud: {error}"
+    },
+    "verify_folder_failed": {
+      "message": "Error al verificar la carpeta de Jottacloud '{path}': {error}"
+    }
   }
 }

@@ -1,0 +1,9 @@
+{
+  "entity": {
+    "button": {
+      "verify_configuration": {
+        "default": "mdi:cloud-check"
+      }
+    }
+  }
+}
