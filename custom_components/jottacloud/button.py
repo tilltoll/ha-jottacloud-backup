@@ -19,6 +19,7 @@ from .api import (
     JottacloudClient,
     JottacloudConnectionError,
     JottacloudError,
+    sanitize_error_text,
 )
 from .const import DOMAIN
 
@@ -72,31 +73,34 @@ class JottacloudVerifyConfigurationButton(ButtonEntity):
         now_iso = datetime.now(timezone.utc).isoformat()
 
         try:
-            customer = await self._client.async_validate_connection()
+            await self._client.async_validate_connection()
             await self._client.async_ensure_folder(force=True)
             files = await self._client.async_list_files()
         except JottacloudAuthError as err:
-            self._record_failure(now_iso, target_path, str(err))
+            safe_err = sanitize_error_text(str(err), max_length=120)
+            self._record_failure(now_iso, target_path, safe_err)
             self._entry.async_start_reauth(self.hass)
             raise HomeAssistantError(
                 translation_domain=DOMAIN,
                 translation_key="verify_auth_failed",
             ) from err
         except JottacloudConnectionError as err:
-            self._record_failure(now_iso, target_path, str(err))
+            safe_err = sanitize_error_text(str(err), max_length=120)
+            self._record_failure(now_iso, target_path, safe_err)
             raise HomeAssistantError(
                 translation_domain=DOMAIN,
                 translation_key="verify_connection_failed",
-                translation_placeholders={"error": str(err)},
+                translation_placeholders={"error": safe_err},
             ) from err
         except JottacloudError as err:
-            self._record_failure(now_iso, target_path, str(err))
+            safe_err = sanitize_error_text(str(err), max_length=120)
+            self._record_failure(now_iso, target_path, safe_err)
             raise HomeAssistantError(
                 translation_domain=DOMAIN,
                 translation_key="verify_folder_failed",
                 translation_placeholders={
                     "path": target_path,
-                    "error": str(err),
+                    "error": safe_err,
                 },
             ) from err
 
@@ -110,10 +114,8 @@ class JottacloudVerifyConfigurationButton(ButtonEntity):
         }
         self.async_write_ha_state()
 
-        account_label = customer.email or customer.name or customer.username
         _LOGGER.info(
-            "Jottacloud configuration verified for %s (%s, %s backup archives found)",
-            account_label,
+            "Jottacloud configuration verified for %s (%s backup archives found)",
             target_path,
             tar_count,
         )
@@ -123,10 +125,9 @@ class JottacloudVerifyConfigurationButton(ButtonEntity):
                 "persistent_notification",
                 "create",
                 {
-                    "title": f"Jottacloud: {self._entry.title}",
+                    "title": "Jottacloud Backup",
                     "message": (
                         f"Configuration verified successfully.\n\n"
-                        f"- **Account:** {account_label}\n"
                         f"- **Target path:** `{target_path}`\n"
                         f"- **Backup archives found:** {tar_count}"
                     ),

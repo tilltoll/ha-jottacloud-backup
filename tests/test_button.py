@@ -114,6 +114,8 @@ class TestJottacloudVerifyButton(unittest.IsolatedAsyncioTestCase):
         domain, svc, payload = services.calls[0]
         self.assertEqual((domain, svc), ("persistent_notification", "create"))
         self.assertIn("2", payload["message"])
+        self.assertNotIn("user@example.com", payload["message"])
+        self.assertNotIn("user@example.com", payload["title"])
 
     async def test_press_auth_error_starts_reauth_and_raises_translated_error(self) -> None:
         client, entry, hass, _ = self._create_button()  # type: ignore[misc]

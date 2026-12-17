@@ -199,7 +199,7 @@ class TestJottacloudBackupAgent(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(progress, [7, 14])
 
-        # Add orphan, corrupted, and oversized metadata files
+        # Add orphan, corrupted, oversized, invalid-id, and duplicate-id metadata files
         client.files["orphan.metadata.json"] = json.dumps(backup.as_dict()).encode()
         client.files["broken.tar"] = b"123"
         client.files["broken.metadata.json"] = b"{not-json"
@@ -207,9 +207,21 @@ class TestJottacloudBackupAgent(unittest.IsolatedAsyncioTestCase):
         client.files["huge.metadata.json"] = b"{}"
         client.size_overrides["huge.metadata.json"] = MAX_METADATA_BYTES + 100
 
+        invalid_id_meta = backup.as_dict()
+        invalid_id_meta["backup_id"] = "../bad_id"
+        client.files["badid.tar"] = b"123"
+        client.files["badid.metadata.json"] = json.dumps(invalid_id_meta).encode()
+
+        # Duplicate backup_id in zzz_dup sorts after Nightly_Backup_abc123 -> skipped!
+        dup_meta = backup.as_dict()
+        dup_meta["name"] = "Spoofed Duplicate"
+        client.files["zzz_dup.tar"] = b"spoofed"
+        client.files["zzz_dup.metadata.json"] = json.dumps(dup_meta).encode()
+
         listed = await agent.async_list_backups()
         self.assertEqual(len(listed), 1)
         self.assertEqual(listed[0].backup_id, "abc123")
+        self.assertEqual(listed[0].name, "Nightly Backup")
         self.assertNotIn("huge.metadata.json", client.download_calls)
 
         # Simulate Home Assistant calling async_get_backup_agents(hass) AGAIN:
@@ -224,7 +236,7 @@ class TestJottacloudBackupAgent(unittest.IsolatedAsyncioTestCase):
             client.download_calls[downloads_before:],
         )
 
-        # Get & Download via fresh agent instance
+        # Get & Download via fresh agent instance (must resolve to Nightly_Backup, not zzz_dup)
         fetched = await fresh_agent.async_get_backup("abc123")
         self.assertEqual(fetched.name, "Nightly Backup")
 
@@ -232,8 +244,14 @@ class TestJottacloudBackupAgent(unittest.IsolatedAsyncioTestCase):
         downloaded = b"".join([chunk async for chunk in stream])
         self.assertEqual(downloaded, tar_bytes)
 
+        # Clean up synthetic duplicate fixture before verifying delete -> BackupNotFound
+        del client.files["zzz_dup.tar"]
+        del client.files["zzz_dup.metadata.json"]
+
         # Delete backup
         await fresh_agent.async_delete_backup("abc123")
+        self.assertNotIn("Nightly_Backup_abc123.tar", client.files)
+        self.assertNotIn("Nightly_Backup_abc123.metadata.json", client.files)
         with self.assertRaises(BackupNotFound):
             await fresh_agent.async_get_backup("abc123")
 

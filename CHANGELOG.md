@@ -2,6 +2,16 @@
 
 All notable changes to **Jottacloud Backup for Home Assistant** will be documented in this file.
 
+## [1.4.1] - 2026-12-17
+
+### Security
+- Enforce `allow_redirects=False` on all API/JFS calls and validate download redirect `Location` targets against trusted Jottacloud domains while stripping cross-host `Authorization` headers (`VULN-01`).
+- Enforce bounded streaming byte limits (`_async_read_bounded_text`) on all JSON, OIDC, XML, and error responses before decoding into memory (`VULN-02`).
+- Make JSON secret redaction recursive, scrub JWT/Bearer/upload-URL tokens from plain-text errors, and omit account email addresses from global persistent notifications (`VULN-04`).
+- Validate `backup_id` format and prevent duplicate `backup_id` collisions across remote `.metadata.json` files (`VULN-05`).
+- Reject all non-printable Unicode/ASCII characters (`DEL` / C1 control characters) in path and segment validators (`VULN-06`).
+- Declare least-privilege `permissions: contents: read` and `persist-credentials: false` in the GitHub Actions workflow template (`VULN-03`).
+
 ## [1.4.0] - 2026-12-04
 
 ### Added

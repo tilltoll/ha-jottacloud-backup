@@ -11,9 +11,10 @@ import hashlib
 import ipaddress
 import json
 import logging
+import re
 import time
 from typing import Any
-from urllib.parse import quote, urlparse
+from urllib.parse import quote, urljoin, urlparse
 
 try:
     from defusedxml import ElementTree as ET  # type: ignore[import-untyped]
@@ -30,6 +31,8 @@ from .const import (
     DEFAULT_MOUNTPOINT,
     DEFAULT_TOKEN_URL,
     JFS_BASE_URL,
+    MAX_API_RESPONSE_BYTES,
+    MAX_DOWNLOAD_REDIRECTS,
     MAX_METADATA_BYTES,
     MAX_XML_BYTES,
     OAUTH_CLIENT_ID,
@@ -51,11 +54,21 @@ _SENSITIVE_JSON_KEYS = frozenset(
         "auth_token",
         "login_token",
         "password",
+        "secret",
+        "token",
         "upload_url",
         "upload_id",
     }
 )
 _MAX_ERROR_SNIPPET = 200
+_JWT_OR_BEARER_RE = re.compile(
+    r"(?:Bearer\s+[A-Za-z0-9._~+/-]+=*|eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}(?:\.[A-Za-z0-9_-]*)?)",
+    re.IGNORECASE,
+)
+_UPLOAD_URL_TOKEN_RE = re.compile(
+    r"(https?://[^\s\"'<>]+/files/v1/upload/)[^\s\"'<>]+",
+    re.IGNORECASE,
+)
 
 
 class JottacloudError(Exception):
@@ -158,7 +171,7 @@ def validate_single_segment(value: str, *, field_name: str) -> str:
         raise JottacloudError(f"Invalid {field_name}: '{cleaned}'")
     if "/" in cleaned or "\\" in cleaned:
         raise JottacloudError(f"{field_name} must not contain path separators")
-    if any(ord(ch) < 32 for ch in cleaned):
+    if any(not ch.isprintable() for ch in cleaned):
         raise JottacloudError(f"{field_name} contains invalid control characters")
     return cleaned
 
@@ -168,7 +181,7 @@ def parse_folder_path(folder_path: str) -> tuple[str, str]:
 
     Rejects '.' and '..' path traversal segments, backslashes, and control characters.
     """
-    if "\\" in folder_path or any(ord(ch) < 32 for ch in folder_path):
+    if "\\" in folder_path or any(not ch.isprintable() for ch in folder_path):
         raise JottacloudError("Folder path contains invalid characters")
 
     cleaned = folder_path.strip().strip("/")
@@ -188,8 +201,32 @@ def parse_folder_path(folder_path: str) -> tuple[str, str]:
     return mountpoint, subpath
 
 
-def _summarize_error_body(body_text: str) -> str:
-    """Create a short, redacted error summary safe for Home Assistant logs."""
+def _scrub_text_secrets(text: str) -> str:
+    """Scrub bearer tokens, JWTs, and signed upload URLs from free-form text."""
+    scrubbed = _UPLOAD_URL_TOKEN_RE.sub(r"\1***REDACTED***", text)
+    return _JWT_OR_BEARER_RE.sub("***REDACTED***", scrubbed)
+
+
+def _redact_json_value(value: Any) -> Any:
+    """Recursively redact sensitive keys and token patterns inside parsed JSON."""
+    if isinstance(value, dict):
+        return {
+            k: (
+                "***REDACTED***"
+                if str(k).lower() in _SENSITIVE_JSON_KEYS
+                else _redact_json_value(v)
+            )
+            for k, v in value.items()
+        }
+    if isinstance(value, list):
+        return [_redact_json_value(item) for item in value]
+    if isinstance(value, str):
+        return _scrub_text_secrets(value)
+    return value
+
+
+def sanitize_error_text(body_text: str, *, max_length: int = _MAX_ERROR_SNIPPET) -> str:
+    """Create a short, recursively redacted error summary safe for logs and UI state."""
     stripped = body_text.strip()
     if not stripped:
         return "empty response"
@@ -197,38 +234,81 @@ def _summarize_error_body(body_text: str) -> str:
     try:
         parsed = json.loads(stripped)
     except json.JSONDecodeError:
-        snippet = " ".join(stripped.split())
-        if len(snippet) > _MAX_ERROR_SNIPPET:
-            return f"{snippet[:_MAX_ERROR_SNIPPET]}…"
+        snippet = _scrub_text_secrets(" ".join(stripped.split()))
+        if len(snippet) > max_length:
+            return f"{snippet[:max_length]}…"
         return snippet
 
     if isinstance(parsed, dict):
-        # Extract standard OAuth / REST error descriptions when available
         parts: list[str] = []
         for key in ("error", "error_description", "message", "code", "state"):
             val = parsed.get(key)
             if isinstance(val, (str, int)) and str(val).strip():
-                parts.append(f"{key}={val}")
+                parts.append(f"{key}={_scrub_text_secrets(str(val))}")
         if parts:
             summary = ", ".join(parts)
             return (
-                f"{summary[:_MAX_ERROR_SNIPPET]}…"
-                if len(summary) > _MAX_ERROR_SNIPPET
+                f"{summary[:max_length]}…"
+                if len(summary) > max_length
                 else summary
             )
 
-        redacted = {
-            k: ("***REDACTED***" if k.lower() in _SENSITIVE_JSON_KEYS else v)
-            for k, v in parsed.items()
-        }
+        redacted = _redact_json_value(parsed)
         dumped = json.dumps(redacted)
         return (
-            f"{dumped[:_MAX_ERROR_SNIPPET]}…"
-            if len(dumped) > _MAX_ERROR_SNIPPET
+            f"{dumped[:max_length]}…"
+            if len(dumped) > max_length
             else dumped
         )
 
     return "unexpected error payload"
+
+
+def _summarize_error_body(body_text: str) -> str:
+    """Backward-compatible alias for sanitize_error_text."""
+    return sanitize_error_text(body_text, max_length=_MAX_ERROR_SNIPPET)
+
+
+async def _async_read_bounded_text(
+    resp: aiohttp.ClientResponse,
+    *,
+    max_bytes: int = MAX_API_RESPONSE_BYTES,
+) -> str:
+    """Read an HTTP response body as UTF-8 text while enforcing a strict byte ceiling."""
+    headers = getattr(resp, "headers", None)
+    if headers is not None:
+        raw_cl = headers.get("Content-Length")
+        if raw_cl is not None:
+            try:
+                if int(raw_cl) > max_bytes:
+                    raise JottacloudError(
+                        f"Jottacloud response Content-Length exceeds {max_bytes} bytes"
+                    )
+            except ValueError:
+                pass
+
+    content = getattr(resp, "content", None)
+    iter_chunked = getattr(content, "iter_chunked", None)
+    if callable(iter_chunked):
+        chunks: list[bytes] = []
+        total = 0
+        async for chunk in iter_chunked(65536):
+            if not chunk:
+                continue
+            total += len(chunk)
+            if total > max_bytes:
+                raise JottacloudError(
+                    f"Jottacloud response exceeded maximum allowed size ({max_bytes} bytes)"
+                )
+            chunks.append(chunk)
+        return b"".join(chunks).decode("utf-8", errors="replace")
+
+    text = await resp.text()
+    if len(text.encode("utf-8", errors="ignore")) > max_bytes:
+        raise JottacloudError(
+            f"Jottacloud response exceeded maximum allowed size ({max_bytes} bytes)"
+        )
+    return text
 
 
 def decode_personal_login_token(login_token_b64: str) -> LoginTokenPayload:
@@ -368,7 +448,13 @@ async def async_exchange_login_token(
                 timeout=_DEFAULT_TIMEOUT,
             ) as resp:
                 if resp.status == 200:
-                    wk_data = await resp.json(content_type=None)
+                    wk_text = await _async_read_bounded_text(resp)
+                    try:
+                        wk_data = json.loads(wk_text)
+                    except json.JSONDecodeError as err:
+                        raise JottacloudError(
+                            "Invalid JSON from OIDC discovery endpoint"
+                        ) from err
                     if isinstance(wk_data, dict) and wk_data.get("token_endpoint"):
                         try:
                             token_endpoint = validate_jottacloud_url(
@@ -402,7 +488,7 @@ async def async_exchange_login_token(
             allow_redirects=False,
             timeout=_DEFAULT_TIMEOUT,
         ) as resp:
-            body_text = await resp.text()
+            body_text = await _async_read_bounded_text(resp)
             if resp.status in (400, 401, 403):
                 raise JottacloudAuthError(
                     f"Jottacloud rejected the personal login token "
@@ -451,8 +537,13 @@ async def _async_fetch_customer_info(
     url = f"{API_BASE_URL}/account/v1/customer"
     headers = {"Authorization": f"Bearer {access_token}"}
     try:
-        async with session.get(url, headers=headers, timeout=_DEFAULT_TIMEOUT) as resp:
-            body_text = await resp.text()
+        async with session.get(
+            url,
+            headers=headers,
+            allow_redirects=False,
+            timeout=_DEFAULT_TIMEOUT,
+        ) as resp:
+            body_text = await _async_read_bounded_text(resp)
             if resp.status in (401, 403):
                 raise JottacloudAuthError(
                     f"Unauthorized fetching Jottacloud customer info (HTTP {resp.status})"
@@ -618,7 +709,7 @@ class JottacloudClient:
                     allow_redirects=False,
                     timeout=_DEFAULT_TIMEOUT,
                 ) as resp:
-                    body_text = await resp.text()
+                    body_text = await _async_read_bounded_text(resp)
                     if resp.status in (400, 401, 403):
                         raise JottacloudAuthError(
                             f"Jottacloud token refresh failed "
@@ -670,6 +761,7 @@ class JottacloudClient:
         json_body: dict[str, Any] | None = None,
         headers: dict[str, str] | None = None,
         timeout: aiohttp.ClientTimeout = _DEFAULT_TIMEOUT,
+        max_bytes: int = MAX_API_RESPONSE_BYTES,
     ) -> tuple[int, str]:
         """Execute an authenticated HTTP request with one automatic retry on 401."""
         for attempt in range(2):
@@ -685,9 +777,10 @@ class JottacloudClient:
                     params=params,
                     json=json_body,
                     headers=req_headers,
+                    allow_redirects=False,
                     timeout=timeout,
                 ) as resp:
-                    text = await resp.text()
+                    text = await _async_read_bounded_text(resp, max_bytes=max_bytes)
                     if resp.status == 401 and attempt == 0:
                         await self._async_get_access_token(
                             force_refresh=True,
@@ -756,7 +849,9 @@ class JottacloudClient:
     async def async_list_files(self) -> list[JottaFile]:
         """List all completed non-deleted files in the backup folder."""
         url = self._jfs_url()
-        status, body = await self._async_request("GET", url)
+        status, body = await self._async_request(
+            "GET", url, max_bytes=MAX_XML_BYTES
+        )
         if status == 404:
             self._folder_ensured = False
             return []
@@ -926,7 +1021,7 @@ class JottacloudClient:
                     allow_redirects=False,
                     timeout=_STREAM_TIMEOUT,
                 ) as resp:
-                    resp_text = await resp.text()
+                    resp_text = await _async_read_bounded_text(resp)
                     if resp.status == 401 and attempt == 0:
                         await self._async_get_access_token(
                             force_refresh=True,
@@ -975,27 +1070,59 @@ class JottacloudClient:
         return b"".join(chunks)
 
     async def async_download_stream(self, filename: str) -> AsyncIterator[bytes]:
-        """Download a file as an asynchronous byte stream."""
+        """Download a file as an asynchronous byte stream with validated redirect checks."""
         clean_filename = validate_single_segment(filename, field_name="filename")
-        url = self._jfs_url(clean_filename)
+        initial_url = self._jfs_url(clean_filename)
+        initial_host = urlparse(initial_url).hostname
         resp: aiohttp.ClientResponse | None = None
 
         for attempt in range(2):
             token = await self._async_get_access_token()
-            headers = {"Authorization": f"Bearer {token}"}
-            try:
-                resp = await self._session.get(
-                    url,
-                    params={"mode": "bin"},
-                    headers=headers,
-                    timeout=_STREAM_TIMEOUT,
-                )
-            except aiohttp.ClientError as err:
-                raise JottacloudConnectionError(
-                    f"Network error downloading '{clean_filename}' from Jottacloud: {err}"
-                ) from err
+            current_url = initial_url
+            current_params: dict[str, str] | None = {"mode": "bin"}
+            send_auth = True
+            redirect_hops = 0
 
-            if resp.status == 401 and attempt == 0:
+            while True:
+                headers = {"Authorization": f"Bearer {token}"} if send_auth else {}
+                try:
+                    resp = await self._session.get(
+                        current_url,
+                        params=current_params,
+                        headers=headers,
+                        allow_redirects=False,
+                        timeout=_STREAM_TIMEOUT,
+                    )
+                except aiohttp.ClientError as err:
+                    raise JottacloudConnectionError(
+                        f"Network error downloading '{clean_filename}' from Jottacloud: {err}"
+                    ) from err
+
+                if resp.status in (301, 302, 303, 307, 308):
+                    resp_headers = getattr(resp, "headers", None) or {}
+                    raw_location = resp_headers.get("Location")
+                    resp.release()
+                    resp = None
+                    if not raw_location:
+                        raise JottacloudError(
+                            f"Redirect without Location header while downloading '{clean_filename}'"
+                        )
+                    redirect_hops += 1
+                    if redirect_hops > MAX_DOWNLOAD_REDIRECTS:
+                        raise JottacloudError(
+                            f"Too many redirects while downloading '{clean_filename}'"
+                        )
+                    resolved_url = validate_jottacloud_url(
+                        urljoin(current_url, str(raw_location)),
+                        purpose="file download redirect",
+                    )
+                    current_url = resolved_url
+                    current_params = None
+                    send_auth = urlparse(resolved_url).hostname == initial_host
+                    continue
+                break
+
+            if resp is not None and resp.status == 401 and attempt == 0:
                 resp.release()
                 resp = None
                 await self._async_get_access_token(
@@ -1004,20 +1131,20 @@ class JottacloudClient:
                 )
                 continue
 
-            if resp.status == 404:
+            if resp is not None and resp.status == 404:
                 resp.release()
                 raise JottacloudNotFoundError(
                     f"File '{clean_filename}' not found on Jottacloud"
                 )
 
-            if resp.status in (401, 403):
+            if resp is not None and resp.status in (401, 403):
                 resp.release()
                 raise JottacloudAuthError(
                     f"Unauthorized downloading '{clean_filename}' (HTTP {resp.status})"
                 )
 
-            if resp.status != 200:
-                body = await resp.text()
+            if resp is not None and resp.status != 200:
+                body = await _async_read_bounded_text(resp)
                 resp.release()
                 raise JottacloudError(
                     f"Failed to download '{clean_filename}' from Jottacloud "

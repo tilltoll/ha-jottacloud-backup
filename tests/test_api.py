@@ -54,9 +54,11 @@ class _FakeResponse:
         self,
         status: int = 200,
         body: str | bytes = "",
+        headers: dict[str, str] | None = None,
     ) -> None:
         self.status = status
         self._body = body.encode("utf-8") if isinstance(body, str) else body
+        self.headers = dict(headers or {})
         self.content = _FakeStreamContent(self._body)
         self.released = False
 
@@ -213,8 +215,16 @@ class TestJottacloudApiHelpersAndSecurity(unittest.TestCase):
             with self.assertRaises(JottacloudError, msg=f"Should reject {bad_path}"):
                 parse_folder_path(bad_path)
 
-        for bad_seg in ("..", ".", "Jotta/Sub", "Jotta\\Sub", "file\x00.tar"):
-            with self.assertRaises(JottacloudError, msg=f"Should reject {bad_seg}"):
+        for bad_seg in (
+            "..",
+            ".",
+            "Jotta/Sub",
+            "Jotta\\Sub",
+            "file\x00.tar",
+            "file\x7f.tar",
+            "file\x85.tar",
+        ):
+            with self.assertRaises(JottacloudError, msg=f"Should reject {bad_seg!r}"):
                 validate_single_segment(bad_seg, field_name="test")
 
     def test_error_body_redaction(self) -> None:
@@ -225,13 +235,33 @@ class TestJottacloudApiHelpersAndSecurity(unittest.TestCase):
                 "upload_url": "https://001-up-s.jotta.cloud/files/v1/upload/SECRET_JWT_TOKEN",
                 "access_token": "SECRET_ACCESS",
                 "refresh_token": "SECRET_REFRESH",
+                "nested": {
+                    "access_token": "NESTED_SECRET_ACCESS",
+                    "url": "https://001-up-s.jotta.cloud/files/v1/upload/NESTED_URL_SECRET",
+                },
             }
         )
         summary = _summarize_error_body(raw_allocate)
-        self.assertNotIn("SECRET_JWT_ID", summary)
-        self.assertNotIn("SECRET_JWT_TOKEN", summary)
-        self.assertNotIn("SECRET_ACCESS", summary)
-        self.assertNotIn("SECRET_REFRESH", summary)
+        for secret in (
+            "SECRET_JWT_ID",
+            "SECRET_JWT_TOKEN",
+            "SECRET_ACCESS",
+            "SECRET_REFRESH",
+            "NESTED_SECRET_ACCESS",
+            "NESTED_URL_SECRET",
+        ):
+            self.assertNotIn(secret, summary)
+
+        # Plain-text / HTML error containing JWT, Bearer token, and signed upload URL
+        fake_jwt = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c"
+        plain_err = (
+            f"Proxy error at https://001-up-s.jotta.cloud/files/v1/upload/RAW_UPLOAD_TOK "
+            f"auth=Bearer MY_BEARER_SECRET jwt={fake_jwt}"
+        )
+        plain_summary = _summarize_error_body(plain_err)
+        self.assertNotIn("RAW_UPLOAD_TOK", plain_summary)
+        self.assertNotIn("MY_BEARER_SECRET", plain_summary)
+        self.assertNotIn("SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c", plain_summary)
 
     def test_parse_jfs_folder_xml(self) -> None:
         xml_doc = """<?xml version="1.0" encoding="UTF-8"?>
@@ -559,6 +589,51 @@ class TestJottacloudClientAsync(unittest.IsolatedAsyncioTestCase):
         )
         await client_trash.async_delete_file("b1.tar")
         self.assertEqual(session.calls[-1]["params"], {"dl": "true"})
+
+    async def test_download_redirect_validation_and_bounded_response(self) -> None:
+        valid_tokens = TokenBundle("acc_secret", "ref", time.time() + 3600, TEST_TOKEN_URL)
+
+        async def handler(req: dict[str, Any]) -> _FakeResponse:
+            self.assertFalse(req["allow_redirects"])
+            if req["url"].endswith("cdn.tar"):
+                return _FakeResponse(
+                    302,
+                    "",
+                    headers={"Location": "https://001-dn-s.jotta.cloud/dl/signed123"},
+                )
+            if req["url"] == "https://001-dn-s.jotta.cloud/dl/signed123":
+                # Cross-host redirect must NOT forward Authorization header
+                self.assertNotIn("Authorization", req["headers"])
+                return _FakeResponse(200, b"cdn-tar-payload")
+            if req["url"].endswith("evil_redirect.tar"):
+                return _FakeResponse(
+                    302,
+                    "",
+                    headers={"Location": "https://evil.example.com/steal"},
+                )
+            if req["method"] == "POST" and req["params"] == {"mkDir": "true"}:
+                # Oversized response body (> MAX_API_RESPONSE_BYTES = 256 KiB)
+                return _FakeResponse(200, b"A" * (300 * 1024))
+            raise AssertionError(f"Unexpected call: {req}")
+
+        session = _FakeSession(handler)
+        client = JottacloudClient(
+            session,  # type: ignore[arg-type]
+            jfs_username="u1",
+            tokens=valid_tokens,
+        )
+
+        # Trusted Jottacloud CDN redirect succeeds without leaking Authorization
+        cdn_bytes = await client.async_download_bytes("cdn.tar")
+        self.assertEqual(cdn_bytes, b"cdn-tar-payload")
+
+        # Untrusted redirect host is rejected before following
+        with self.assertRaises(JottacloudError):
+            await client.async_download_bytes("evil_redirect.tar")
+
+        # Oversized API response triggers bounded read guard
+        with self.assertRaises(JottacloudError):
+            await client.async_ensure_folder(force=True)
 
 
 if __name__ == "__main__":

@@ -46,6 +46,8 @@ TOKEN_REFRESH_MARGIN_SECONDS: Final = 300  # 5 minutes
 METADATA_DOWNLOAD_CONCURRENCY: Final = 5
 MAX_METADATA_BYTES: Final = 1024 * 1024  # 1 MiB cap for .metadata.json
 MAX_XML_BYTES: Final = 10 * 1024 * 1024  # 10 MiB cap for folder XML
+MAX_API_RESPONSE_BYTES: Final = 256 * 1024  # 256 KiB cap for JSON/error responses
+MAX_DOWNLOAD_REDIRECTS: Final = 3
 
 # Backup agent listener registry key
 DATA_BACKUP_AGENT_LISTENERS: HassKey[list[Callable[[], None]]] = HassKey(

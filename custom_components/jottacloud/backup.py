@@ -35,6 +35,19 @@ from .const import (
 _LOGGER = logging.getLogger(__name__)
 
 METADATA_SUFFIX = ".metadata.json"
+MAX_BACKUP_ID_LENGTH = 128
+
+
+def _is_valid_backup_id(backup_id: Any) -> bool:
+    """Validate that a backup_id from remote metadata is a safe non-empty identifier."""
+    if not isinstance(backup_id, str):
+        return False
+    cleaned = backup_id.strip()
+    if not cleaned or len(cleaned) > MAX_BACKUP_ID_LENGTH:
+        return False
+    if "/" in cleaned or "\\" in cleaned or cleaned in (".", ".."):
+        return False
+    return all(ch.isprintable() for ch in cleaned)
 
 
 def _suggested_filenames(backup: AgentBackup) -> tuple[str, str]:
@@ -200,6 +213,7 @@ class JottacloudBackupAgent(BackupAgent):
             active_meta_names.add(meta_name)
             candidates.append((jotta_file, tar_name))
 
+        candidates.sort(key=lambda pair: pair[0].name)
         semaphore = asyncio.Semaphore(METADATA_DOWNLOAD_CONCURRENCY)
         results = await asyncio.gather(
             *(
@@ -212,6 +226,21 @@ class JottacloudBackupAgent(BackupAgent):
         for item in results:
             if item is not None:
                 agent_backup, tar_name, meta_name = item
+                if not _is_valid_backup_id(agent_backup.backup_id):
+                    _LOGGER.warning(
+                        "Skipping metadata file '%s' with invalid backup_id",
+                        meta_name,
+                    )
+                    continue
+                if agent_backup.backup_id in resolved:
+                    existing_meta = resolved[agent_backup.backup_id][2]
+                    _LOGGER.warning(
+                        "Duplicate backup_id '%s' in '%s' (already mapped to '%s'); skipping duplicate",
+                        agent_backup.backup_id,
+                        meta_name,
+                        existing_meta,
+                    )
+                    continue
                 resolved[agent_backup.backup_id] = (agent_backup, tar_name, meta_name)
 
         # Prune deleted metadata files from persistent cache
