@@ -8,7 +8,7 @@ Ta instrukcja krok po kroku przeprowadzi Cię przez instalację, konfigurację o
 
 ## Wymagania wstępne
 
-- **Home Assistant `2025.1.0` lub nowszy** (z włączonym natywnym systemem kopii zapasowych).
+- **Home Assistant `2025.4.0` lub nowszy** (z włączonym natywnym systemem kopii zapasowych).
 - Aktywne konto **Jottacloud** (`https://www.jottacloud.com`).
 - Opcjonalnie (zalecane): zainstalowany **HACS** (Home Assistant Community Store).
 

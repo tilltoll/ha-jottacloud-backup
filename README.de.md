@@ -21,7 +21,7 @@ Eine benutzerdefinierte Home-Assistant-Integration (HACS-kompatibel), die **Jott
 
 ## Funktionen
 
-- **Natives Home Assistant Backup-Ziel**: Direkte Einbindung in das native Backup-System von Home Assistant (ab `2025.1`) – unterstützt Zeitpläne, Aufbewahrungsrichtlinien (Retention), Verschlüsselung, Upload-Fortschritt, Wiederherstellung (Download) und Löschen.
+- **Natives Home Assistant Backup-Ziel**: Direkte Einbindung in das native Backup-System von Home Assistant (ab `2025.4`) – unterstützt Zeitpläne, Aufbewahrungsrichtlinien (Retention), Verschlüsselung, Upload-Fortschritt, Wiederherstellung (Download) und Löschen.
 - **Moderne OAuth2 / OIDC-Authentifizierung**: Anmeldung über ein **Personal Login Token** (wie bei `jotta-cli` und `rclone`) inkl. automatischer **Refresh-Token-Rotation** und integriertem Reauth-Flow in Home Assistant bei abgelaufener Sitzung.
 - **Speicherschonendes Streaming**: Große `.tar`-Backups werden direkt zu Jottacloud gestreamt, ohne sie im RAM oder temporär auf der Festplatte zwischenzuspeichern – inklusive MD5-Vorprüfung, serverseitiger Deduplizierung und Fortsetzen unterbrochener Uploads.
 - **Keine externen Abhängigkeiten**: Nutzt ausschließlich Home Assistants `aiohttp`-Session und die Python-Standardbibliothek.

@@ -8,7 +8,7 @@ Denna guide visar steg för steg hur du installerar, konfigurerar och verifierar
 
 ## Förutsättningar
 
-- **Home Assistant `2025.1.0` eller senare** (med det inbyggda säkerhetskopieringssystemet).
+- **Home Assistant `2025.4.0` eller senare** (med det inbyggda säkerhetskopieringssystemet).
 - Ett aktivt **Jottacloud**-konto (`https://www.jottacloud.com`).
 - Valfritt (rekommenderas): **HACS** (Home Assistant Community Store).
 

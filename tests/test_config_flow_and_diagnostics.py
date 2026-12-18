@@ -116,8 +116,10 @@ class TestConfigFlowAndDiagnostics(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["type"], "create_entry")
         self.assertEqual(
             result["title"],
-            "Jottacloud (user@example.com – Archive/HomeAssistant/Tschuggen)",
+            "Jottacloud (Archive/HomeAssistant/Tschuggen)",
         )
+        self.assertNotIn("user@example.com", result["title"])
+        self.assertNotIn("Thomas", result["title"])
         self.assertNotIn(CONF_LOGIN_TOKEN, result["data"])
         self.assertEqual(result["data"][CONF_ACCESS_TOKEN], "acc_live")
 
@@ -201,7 +203,7 @@ class TestConfigFlowAndDiagnostics(unittest.IsolatedAsyncioTestCase):
         )
         entry = ConfigEntry(
             entry_id="e_opt",
-            title="Jottacloud (user@example.com – Archive/HomeAssistant)",
+            title="Jottacloud (Archive/HomeAssistant)",
             data={
                 CONF_JFS_USERNAME: "jfs_123",
                 CONF_ACCOUNT_EMAIL: "user@example.com",
@@ -227,9 +229,24 @@ class TestConfigFlowAndDiagnostics(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(res["type"], "create_entry")
         self.assertEqual(
             entry.title,
-            "Jottacloud (user@example.com – Archive/HomeAssistant/Leo)",
+            "Jottacloud (Archive/HomeAssistant/Leo)",
         )
+        self.assertNotIn("user@example.com", entry.title)
         self.assertFalse(res["data"][CONF_HARD_DELETE])
+
+        # Custom non-default device is included cleanly without PII
+        res_dev = await opt_flow.async_step_init(
+            {
+                CONF_FOLDER_PATH: "Archive/HomeAssistant/Leo",
+                CONF_DEVICE: "CustomDevice",
+                CONF_HARD_DELETE: False,
+            }
+        )
+        self.assertEqual(res_dev["type"], "create_entry")
+        self.assertEqual(
+            entry.title,
+            "Jottacloud (CustomDevice/Archive/HomeAssistant/Leo)",
+        )
 
         # Simulate auth error during options save -> should trigger reauth
         async def fail_mkdir(*args: Any, **kwargs: Any) -> None:

@@ -21,7 +21,7 @@ Integración personalizada para Home Assistant (compatible con HACS) que añade 
 
 ## Características
 
-- **Ubicación nativa de copias de seguridad en Home Assistant**: Se integra directamente con el sistema de copias de seguridad de Home Assistant (`2025.1+`): admite copias programadas, políticas de retención, cifrado, progreso de subida, descarga/restauración y eliminación.
+- **Ubicación nativa de copias de seguridad en Home Assistant**: Se integra directamente con el sistema de copias de seguridad de Home Assistant (`2025.4+`): admite copias programadas, políticas de retención, cifrado, progreso de subida, descarga/restauración y eliminación.
 - **Autenticación moderna OAuth2 / OIDC**: Utiliza el **Personal Login Token** de Jottacloud (el mismo flujo que `jotta-cli` y `rclone`) con **rotación automática del Refresh Token** y flujo integrado de reautenticación en Home Assistant.
 - **Transmisión eficiente en memoria**: Sube archivos `.tar` grandes directamente a Jottacloud sin almacenarlos en RAM ni en archivos temporales, incluyendo cálculo previo de MD5, deduplicación en el servidor y reanudación de subidas.
 - **Sin dependencias externas**: Usa únicamente la sesión `aiohttp` integrada de Home Assistant y la biblioteca estándar de Python.

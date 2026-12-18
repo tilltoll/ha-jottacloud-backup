@@ -2,6 +2,14 @@
 
 All notable changes to **Jottacloud Backup for Home Assistant** will be documented in this file.
 
+## [1.5.0] - 2026-12-18
+
+### Security / Privacy
+- Use neutral config entry titles (`Jottacloud (<folder_path>)`, or `Jottacloud (<device>/<folder_path>)` for custom devices) instead of including the Jottacloud account email address or personal name, keeping account PII out of Home Assistant device and entity names (readable by non-admin users). The account email continues to be shown only inside the admin re-authentication dialog.
+
+### Changed
+- Raise minimum supported Home Assistant version in `hacs.json` and documentation from `2025.1.0` to `2025.4.0` to match the required Backup Agent and ConfigEntry APIs (`async_on_state_change`, `async_loaded_entries`, and `BackupNotFound`).
+
 ## [1.4.1] - 2026-12-17
 
 ### Security

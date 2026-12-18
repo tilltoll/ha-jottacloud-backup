@@ -21,7 +21,7 @@ Niestandardowa integracja Home Assistant (zgodna z HACS), która dodaje **Jottac
 
 ## Funkcje
 
-- **Natywna lokalizacja kopii zapasowych Home Assistant**: Bezpośrednia integracja z wbudowanym systemem kopii zapasowych Home Assistant (`2025.1+`) — obsługa harmonogramów, polityki retencji, szyfrowania, postępu wysyłania, pobierania/przywracania oraz usuwania.
+- **Natywna lokalizacja kopii zapasowych Home Assistant**: Bezpośrednia integracja z wbudowanym systemem kopii zapasowych Home Assistant (`2025.4+`) — obsługa harmonogramów, polityki retencji, szyfrowania, postępu wysyłania, pobierania/przywracania oraz usuwania.
 - **Nowoczesne uwierzytelnianie OAuth2 / OIDC**: Wykorzystuje **Personal Login Token** Jottacloud (tak jak `jotta-cli` i `rclone`) z automatyczną **rotacją Refresh Tokenów** oraz wbudowanym ponownym uwierzytelnianiem w Home Assistant.
 - **Strumieniowanie oszczędzające pamięć**: Przesyła duże archiwa `.tar` bezpośrednio do Jottacloud bez buforowania w pamięci RAM ani na dysku, z wstępnym obliczaniem MD5, deduplikacją po stronie serwera oraz wznawianiem wysyłania.
 - **Brak zewnętrznych zależności**: Korzysta wyłącznie z wbudowanej sesji `aiohttp` Home Assistant oraz biblioteki standardowej Pythona.

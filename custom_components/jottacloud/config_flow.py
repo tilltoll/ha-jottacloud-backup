@@ -87,9 +87,11 @@ def _build_unique_id(jfs_username: str, device: str, folder_path: str) -> str:
     return f"{jfs_username}_{device}_{folder_path}".lower()
 
 
-def _build_entry_title(account_label: str, folder_path: str) -> str:
-    """Build a human-readable config entry title."""
-    return f"Jottacloud ({account_label} – {folder_path})"
+def _build_entry_title(folder_path: str, device: str = DEFAULT_DEVICE) -> str:
+    """Build a neutral config entry title without account PII."""
+    if device and device != DEFAULT_DEVICE:
+        return f"Jottacloud ({device}/{folder_path})"
+    return f"Jottacloud ({folder_path})"
 
 
 class JottacloudConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -149,10 +151,7 @@ class JottacloudConfigFlow(ConfigFlow, domain=DOMAIN):
                     await self.async_set_unique_id(unique_id)
                     self._abort_if_unique_id_configured()
 
-                    account_label = (
-                        customer.email or customer.name or customer.username
-                    )
-                    title = _build_entry_title(account_label, folder_path)
+                    title = _build_entry_title(folder_path, device)
 
                     return self.async_create_entry(
                         title=title,
@@ -360,17 +359,12 @@ class JottacloudOptionsFlow(OptionsFlow):
                 except JottacloudError:
                     errors["base"] = "folder_error"
                 else:
-                    account_label = str(
-                        self.config_entry.data.get(CONF_ACCOUNT_EMAIL)
-                        or self.config_entry.data.get(CONF_JFS_USERNAME, "")
-                    )
-                    if account_label:
-                        new_title = _build_entry_title(account_label, folder_path)
-                        if new_title != self.config_entry.title:
-                            self.hass.config_entries.async_update_entry(
-                                self.config_entry,
-                                title=new_title,
-                            )
+                    new_title = _build_entry_title(folder_path, device)
+                    if new_title != self.config_entry.title:
+                        self.hass.config_entries.async_update_entry(
+                            self.config_entry,
+                            title=new_title,
+                        )
 
                     return self.async_create_entry(
                         data={

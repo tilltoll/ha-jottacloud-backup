@@ -8,7 +8,7 @@ Diese Anleitung führt dich Schritt für Schritt durch die Installation, Einrich
 
 ## Voraussetzungen
 
-- **Home Assistant `2025.1.0` oder neuer** (mit aktiviertem nativem Backup-System).
+- **Home Assistant `2025.4.0` oder neuer** (mit aktiviertem nativem Backup-System).
 - Ein aktives **Jottacloud**-Konto (`https://www.jottacloud.com`).
 - Optional (empfohlen): **HACS** (Home Assistant Community Store) in deiner Home-Assistant-Instanz.
 

@@ -21,7 +21,7 @@ A custom Home Assistant integration (HACS-compatible) that adds **Jottacloud** a
 
 ## Features
 
-- **Native Home Assistant Backup Location**: Integrates directly with Home Assistant's built-in backup system (HA `2025.1+`) — supports scheduled backups, retention policies, encryption, upload progress, download/restore, and deletion.
+- **Native Home Assistant Backup Location**: Integrates directly with Home Assistant's built-in backup system (HA `2025.4+`) — supports scheduled backups, retention policies, encryption, upload progress, download/restore, and deletion.
 - **Modern OAuth2 / OIDC Authentication**: Uses Jottacloud's **Personal Login Token** (same flow as `jotta-cli` and `rclone`) with automatic **Refresh Token Rotation** and built-in Home Assistant re-authentication if a session is revoked.
 - **Memory-Efficient Streaming**: Streams large `.tar` archives directly to Jottacloud without buffering into RAM or temporary disk storage, including MD5 pre-allocation, server-side deduplication, and resumable uploads.
 - **Zero External Dependencies**: Uses only Home Assistant's built-in `aiohttp` session and the Python standard library.

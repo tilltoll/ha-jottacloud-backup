@@ -8,7 +8,7 @@ Ce guide vous accompagne étape par étape dans l'installation, la configuration
 
 ## Prérequis
 
-- **Home Assistant `2025.1.0` ou supérieur** (avec le système de sauvegarde natif activé).
+- **Home Assistant `2025.4.0` ou supérieur** (avec le système de sauvegarde natif activé).
 - Un compte **Jottacloud** actif (`https://www.jottacloud.com`).
 - Optionnel (recommandé) : **HACS** (Home Assistant Community Store) installé sur votre instance.
 

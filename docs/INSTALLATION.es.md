@@ -8,7 +8,7 @@ Esta guía explica paso a paso cómo instalar, configurar y verificar la integra
 
 ## Requisitos previos
 
-- **Home Assistant `2025.1.0` o superior** (con el sistema nativo de copias de seguridad activo).
+- **Home Assistant `2025.4.0` o superior** (con el sistema nativo de copias de seguridad activo).
 - Una cuenta activa de **Jottacloud** (`https://www.jottacloud.com`).
 - Opcional (recomendado): **HACS** (Home Assistant Community Store) instalado en tu instancia.
 

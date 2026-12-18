@@ -21,7 +21,7 @@ En egendefinert Home Assistant-integrasjon (HACS-kompatibel) som legger til **Jo
 
 ## Funksjoner
 
-- **Innebygd lagringssted i Home Assistant**: Integreres direkte med Home Assistants innebygde sikkerhetskopisystem (`2025.1+`) — støtter tidsplaner, oppbevaringsregler, kryptering, opplastingsfremdrift, gjenoppretting og sletting.
+- **Innebygd lagringssted i Home Assistant**: Integreres direkte med Home Assistants innebygde sikkerhetskopisystem (`2025.4+`) — støtter tidsplaner, oppbevaringsregler, kryptering, opplastingsfremdrift, gjenoppretting og sletting.
 - **Moderne OAuth2 / OIDC-autentisering**: Bruker Jottaclouds **Personal Login Token** (samme flyt som `jotta-cli` og `rclone`) med automatisk **Refresh Token-rotasjon** og innebygd ny autentisering i Home Assistant.
 - **Minneeffektiv strømming**: Strømmer store `.tar`-arkiver direkte til Jottacloud uten bufring i RAM eller på disk, med MD5-forhåndssjekk, deduplisering på serversiden og gjenopptak av opplasting.
 - **Diagnostisk knapp «Bekreft konfigurasjon»**: Tester autentisering, skrivetilgang til målmappen og teller eksisterende sikkerhetskopier direkte mot Jottacloud-API-et.

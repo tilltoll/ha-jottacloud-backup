@@ -21,7 +21,7 @@ Mukautettu Home Assistant -integraatio (HACS-yhteensopiva), joka lisää **Jotta
 
 ## Ominaisuudet
 
-- **Natiivi Home Assistant -tallennuspaikka**: Integroituu suoraan Home Assistantin sisäänrakennettuun varmuuskopiointiin (`2025.1+`) — tukee ajastuksia, säilytyskäytäntöjä, salausta, lähetyksen edistymistä, palautusta ja poistamista.
+- **Natiivi Home Assistant -tallennuspaikka**: Integroituu suoraan Home Assistantin sisäänrakennettuun varmuuskopiointiin (`2025.4+`) — tukee ajastuksia, säilytyskäytäntöjä, salausta, lähetyksen edistymistä, palautusta ja poistamista.
 - **Moderni OAuth2 / OIDC-todennus**: Käyttää Jottacloudin **Personal Login Token** -tunnistetta (kuten `jotta-cli` ja `rclone`) automaattisella **Refresh Token -kierrolla** ja sisäänrakennetulla uudelleentodennuksella.
 - **Muistitehokas suoratoisto**: Lähettää suuret `.tar`-arkistot suoraan Jottacloudiin ilman välimuistia RAM-muistissa tai levyllä, sisältäen MD5-esitarkistuksen, palvelinpuolen deduplikaation ja keskeytyneiden lähetysten jatkamisen.
 - **Diagnostiikkapainike "Tarkista määritykset"**: Tarkistaa todennuksen, kohdekansion kirjoitusoikeudet ja olemassa olevien varmuuskopioiden määrän suoraan Jottacloud-rajapinnasta.

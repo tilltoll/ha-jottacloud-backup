@@ -8,7 +8,7 @@ Denne veiledningen viser trinn for trinn hvordan du installerer, konfigurerer og
 
 ## Forutsetninger
 
-- **Home Assistant `2025.1.0` eller nyere** (med det innebygde sikkerhetskopisystemet).
+- **Home Assistant `2025.4.0` eller nyere** (med det innebygde sikkerhetskopisystemet).
 - En aktiv **Jottacloud**-konto (`https://www.jottacloud.com`).
 - Valgfritt (anbefales): **HACS** (Home Assistant Community Store).
 

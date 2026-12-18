@@ -21,7 +21,7 @@ Integrazione personalizzata per Home Assistant (compatibile con HACS) che aggiun
 
 ## Funzionalità
 
-- **Posizione di backup nativa in Home Assistant**: Integrazione diretta con il sistema di backup di Home Assistant (`2025.1+`) — supporta pianificazioni, conservazione, crittografia, stato di avanzamento, ripristino/download ed eliminazione.
+- **Posizione di backup nativa in Home Assistant**: Integrazione diretta con il sistema di backup di Home Assistant (`2025.4+`) — supporta pianificazioni, conservazione, crittografia, stato di avanzamento, ripristino/download ed eliminazione.
 - **Autenticazione moderna OAuth2 / OIDC**: Utilizza il **Personal Login Token** di Jottacloud (come `jotta-cli` e `rclone`) con **rotazione automatica del Refresh Token** e flusso di riautenticazione integrato in Home Assistant.
 - **Streaming efficiente in memoria**: Carica grandi archivi `.tar` direttamente su Jottacloud senza buffering in RAM o su disco, con pre-calcolo MD5, deduplicazione lato server e ripresa del caricamento.
 - **Pulsante diagnostico "Verifica configurazione"**: Consente di verificare in tempo reale autenticazione, accesso in scrittura alla cartella e conteggio dei backup su Jottacloud.

@@ -8,7 +8,7 @@ Tämä opas näyttää vaihe vaiheelta, kuinka **Jottacloud Backup** -integraati
 
 ## Esivaatimukset
 
-- **Home Assistant `2025.1.0` tai uudempi** (sisäänrakennetulla varmuuskopiointijärjestelmällä).
+- **Home Assistant `2025.4.0` tai uudempi** (sisäänrakennetulla varmuuskopiointijärjestelmällä).
 - Aktiivinen **Jottacloud**-tili (`https://www.jottacloud.com`).
 - Valinnainen (suositeltu): **HACS** (Home Assistant Community Store).
 

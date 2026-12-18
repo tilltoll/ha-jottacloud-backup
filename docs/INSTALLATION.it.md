@@ -8,7 +8,7 @@ Questa guida illustra passo dopo passo come installare, configurare e verificare
 
 ## Prerequisiti
 
-- **Home Assistant `2025.1.0` o successivo** (con il sistema di backup nativo abilitato).
+- **Home Assistant `2025.4.0` o successivo** (con il sistema di backup nativo abilitato).
 - Un account **Jottacloud** attivo (`https://www.jottacloud.com`).
 - Facoltativo (consigliato): **HACS** (Home Assistant Community Store).
 

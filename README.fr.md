@@ -21,7 +21,7 @@ Intégration personnalisée pour Home Assistant (compatible HACS) qui ajoute **J
 
 ## Fonctionnalités
 
-- **Emplacement de sauvegarde natif Home Assistant** : S'intègre directement au système de sauvegarde de Home Assistant (`2025.1+`) — prend en charge les sauvegardes planifiées, la rétention, le chiffrement, la progression de téléversement, la restauration et la suppression.
+- **Emplacement de sauvegarde natif Home Assistant** : S'intègre directement au système de sauvegarde de Home Assistant (`2025.4+`) — prend en charge les sauvegardes planifiées, la rétention, le chiffrement, la progression de téléversement, la restauration et la suppression.
 - **Authentification moderne OAuth2 / OIDC** : Utilise le **Personal Login Token** de Jottacloud (comme `jotta-cli` et `rclone`) avec **rotation automatique du Refresh Token** et flux de réauthentification intégré dans Home Assistant.
 - **Flux continu économe en mémoire** : Transfère les archives `.tar` volumineuses directement vers Jottacloud sans mise en mémoire tampon en RAM ou sur disque, avec pré-calcul MD5, déduplication côté serveur et reprise de téléversement.
 - **Aucune dépendance externe** : Utilise uniquement la session `aiohttp` intégrée à Home Assistant et la bibliothèque standard Python.
